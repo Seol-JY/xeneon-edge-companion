@@ -28,6 +28,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
+- A Spotify widget: artwork (tap to open Spotify), track, progress (tap to seek) and playback
+  buttons, read from the Spotify desktop app. It never launches Spotify on its own.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
@@ -91,6 +93,7 @@ Permissions requested on first launch:
 | Input Monitoring | Reading the touch controller |
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
+| Automation (Spotify) | Artwork, position and playback buttons for the Spotify widget. Asked the first time the widget sees Spotify running; without it the track still shows after the next change |
 
 ## Usage
 
@@ -156,6 +159,9 @@ MonitorControl.
   Their contents stay on this Mac.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
+- Spotify is read the same way, through the desktop app's notifications and AppleScript, only
+  while it is running. Covers load from Spotify's image CDN; without Automation the cover is
+  looked up on Spotify's public oEmbed page for the track. The Spotify Web API isn't used.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

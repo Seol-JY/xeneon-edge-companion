@@ -364,6 +364,7 @@ extension WidgetKind {
     case .volume: return tr("볼륨", "Volume")
     case .sleep: return tr("잠자기", "Sleep")
     case .discord: return "Discord"
+    case .spotify: return "Spotify"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")

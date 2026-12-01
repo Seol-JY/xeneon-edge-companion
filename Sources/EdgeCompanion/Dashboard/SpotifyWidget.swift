@@ -1,0 +1,391 @@
+import AppKit
+import SwiftUI
+
+/// Spotify's current track: artwork (tap to open Spotify), title, artist, a progress bar you can
+/// tap to seek, and previous / play-pause / next. Side by side in a wide card, stacked in a tall
+/// or large one, compact in a 1×1. Shows an idle card while Spotify is closed or has nothing loaded.
+struct SpotifyWidget: View {
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    WidgetCard {
+      SpotifyBackdrop()
+    } content: {
+      Group {
+        if spotify.hasTrack { SpotifyPlayerView() } else { SpotifyIdleView() }
+      }
+      .animation(.easeInOut(duration: 0.3), value: spotify.hasTrack)
+    }
+    .onAppear { spotify.start() }
+  }
+}
+
+enum SpotifyStyle {
+  static let green = Color(red: 0.118, green: 0.843, blue: 0.376)
+}
+
+private struct SpotifyPlayerView: View {
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width, h = geo.size.height
+      Group {
+        // A 1×1 on a page with few columns is wide too, but too small for the side-by-side layout.
+        if w > h * 1.3, w >= 560 { wide(w: w, h: h) }
+        else if h > w * 1.3 || h >= 480 { stacked(w: w, h: h) }
+        else { compact(w: w, h: h) }
+      }
+      .frame(width: w, height: h)
+    }
+  }
+
+  /// 2×1: artwork on the left, everything else beside it.
+  private func wide(w: CGFloat, h: CGFloat) -> some View {
+    let art = min(h, w * 0.42)
+    return HStack(spacing: 28) {
+      SpotifyArtwork(side: art)
+      VStack(alignment: .leading, spacing: 0) {
+        SpotifyBadge(size: 13)
+          .padding(.bottom, 10)
+        SpotifyTitle(titleSize: 30, artistSize: 19, lines: 2)
+          .padding(.bottom, 20)
+        SpotifyProgress()
+          .padding(.bottom, 16)
+        SpotifyTransport(main: 58)
+          .frame(maxWidth: .infinity)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxHeight: .infinity, alignment: .center)
+    }
+    .frame(maxHeight: .infinity)
+  }
+
+  /// 1×1: small artwork beside the title, controls underneath.
+  private func compact(w: CGFloat, h: CGFloat) -> some View {
+    let art = min(w * 0.4, h * 0.4)
+    return VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .bottom, spacing: 14) {
+        SpotifyArtwork(side: art)
+        VStack(alignment: .leading, spacing: 8) {
+          SpotifyBadge(size: 11.5)
+          SpotifyTitle(titleSize: 19, artistSize: 14.5, lines: 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Spacer(minLength: 10)
+      SpotifyProgress()
+      Spacer(minLength: 10)
+      SpotifyTransport(main: 50)
+        .frame(maxWidth: .infinity)
+    }
+  }
+
+  /// 1×2 and 2×2: large artwork on top, centred text and controls below.
+  private func stacked(w: CGFloat, h: CGFloat) -> some View {
+    let art = max(80, min(w * 0.95, h - 230))
+    return VStack(spacing: 0) {
+      SpotifyArtwork(side: art)
+      Spacer(minLength: 14)
+      SpotifyTitle(titleSize: 26, artistSize: 18, lines: 1, alignment: .center)
+      Spacer(minLength: 12)
+      SpotifyProgress()
+      Spacer(minLength: 12)
+      SpotifyTransport(main: 58)
+    }
+    .frame(maxWidth: .infinity)
+  }
+}
+
+/// Spotify closed, not installed, or nothing loaded.
+private struct SpotifyIdleView: View {
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width, h = geo.size.height
+      let icon = min(96, max(44, min(w, h) * 0.3))
+      let content = Group {
+        Button { spotify.openSpotify() } label: { SpotifyAppIcon().frame(width: icon, height: icon) }
+          .buttonStyle(PressableStyle())
+          .disabled(spotify.state == .notInstalled)
+        VStack(alignment: w > h * 1.3 ? .leading : .center, spacing: 5) {
+          Text(title)
+            .font(Theme.text(w > 420 ? 24 : 19, weight: .bold))
+            .foregroundStyle(Theme.textPrimary)
+          Text(subtitle)
+            .font(Theme.text(w > 420 ? 15 : 13.5, weight: .medium))
+            .foregroundStyle(Theme.textSecondary)
+          if let action = actionTitle {
+            Button(action: perform) {
+              Label(action.text, systemImage: action.symbol)
+                .font(Theme.text(14, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(0.88))
+                .padding(.horizontal, 16)
+                .frame(height: 38)
+                .background(Capsule().fill(SpotifyStyle.green))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(PressableStyle())
+            .padding(.top, 10)
+          }
+        }
+        .multilineTextAlignment(w > h * 1.3 ? .leading : .center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.8)
+      }
+      Group {
+        if w > h * 1.3 {
+          HStack(spacing: 24) { content }
+        } else {
+          VStack(spacing: 16) { content }
+        }
+      }
+      .frame(width: w, height: h)
+    }
+  }
+
+  private var title: String {
+    switch spotify.state {
+    case .notInstalled: return tr("Spotify 없음", "Spotify isn't installed")
+    case .notRunning: return tr("Spotify가 꺼져 있어요", "Spotify not running")
+    default: return tr("재생 중인 곡 없음", "Nothing playing")
+    }
+  }
+
+  private var subtitle: String {
+    switch spotify.state {
+    case .notInstalled: return tr("spotify.com에서 설치하세요", "Get it from spotify.com")
+    case .notRunning: return tr("아이콘을 누르면 열려요", "Tap the icon to open it")
+    default: return "Spotify"
+    }
+  }
+
+  private var actionTitle: (text: String, symbol: String)? {
+    switch spotify.state {
+    case .notRunning: return (tr("Spotify 열기", "Open Spotify"), "arrow.up.forward.app")
+    case .idle: return (tr("재생", "Play"), "play.fill")
+    default: return nil
+    }
+  }
+
+  private func perform() {
+    if spotify.state == .idle { spotify.playPause() } else { spotify.openSpotify() }
+  }
+}
+
+private struct SpotifyAppIcon: View {
+  var body: some View {
+    if let url = SpotifyController.appURL {
+      Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high)
+    } else {
+      Image(systemName: "music.note")
+        .resizable().scaledToFit().padding(18)
+        .foregroundStyle(Theme.textTertiary)
+    }
+  }
+}
+
+/// A small green dot and "Spotify", so the card says what it is.
+private struct SpotifyBadge: View {
+  let size: CGFloat
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Circle().fill(SpotifyStyle.green).frame(width: size * 0.62, height: size * 0.62)
+      Text("Spotify")
+        .font(Theme.text(size, weight: .semibold))
+        .foregroundStyle(Color.white.opacity(0.6))
+    }
+  }
+}
+
+/// Blurred artwork filling the card behind the player.
+private struct SpotifyBackdrop: View {
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    GeometryReader { geo in
+      ZStack {
+        if spotify.hasTrack, let image = spotify.backdrop {
+          Image(nsImage: image)
+            .resizable()
+            .interpolation(.medium)
+            .aspectRatio(contentMode: .fill)
+            .frame(width: geo.size.width, height: geo.size.height)
+            .scaleEffect(1.2)   // the blur fades at the image edges
+            .clipped()
+          LinearGradient(colors: [Color.black.opacity(0.24), Color.black.opacity(0.52)], startPoint: .top, endPoint: .bottom)
+          LinearGradient(colors: [Color.black.opacity(0.0), Color.black.opacity(0.16)], startPoint: .leading, endPoint: .trailing)
+        } else {
+          RadialGradient(colors: [SpotifyStyle.green.opacity(0.10), .clear], center: .topLeading, startRadius: 0,
+                         endRadius: max(geo.size.width, 300))
+        }
+      }
+    }
+    .allowsHitTesting(false)
+  }
+}
+
+/// Tapping the cover brings Spotify to the front.
+private struct SpotifyArtwork: View {
+  let side: CGFloat
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: max(8, side * 0.055), style: .continuous)
+    Button { spotify.openSpotify() } label: {
+      ZStack {
+        if let art = spotify.artwork {
+          Image(nsImage: art)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fill)
+        } else {
+          LinearGradient(colors: [Color.white.opacity(0.13), Color.white.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+          Image(systemName: "music.note")
+            .font(.system(size: side * 0.3, weight: .semibold))
+            .foregroundStyle(Color.white.opacity(0.32))
+        }
+      }
+      .frame(width: side, height: side)
+      .clipShape(shape)
+      .overlay(shape.strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+      .shadow(color: .black.opacity(0.28), radius: side * 0.05, y: side * 0.02)
+      .contentShape(shape)
+    }
+    .buttonStyle(PressableStyle())
+    // The cover settles back while paused.
+    .scaleEffect(spotify.state == .paused ? 0.93 : 1)
+    .animation(.spring(response: 0.45, dampingFraction: 0.8), value: spotify.state == .paused)
+  }
+}
+
+private struct SpotifyTitle: View {
+  let titleSize: CGFloat
+  let artistSize: CGFloat
+  let lines: Int
+  var alignment: HorizontalAlignment = .leading
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    let track = spotify.track
+    let textAlignment: TextAlignment = alignment == .center ? .center : .leading
+    VStack(alignment: alignment, spacing: 4) {
+      Text(track?.title.isEmpty == false ? track!.title : "Spotify")
+        .font(Theme.text(titleSize, weight: .bold))
+        .tracking(-0.3)
+        .foregroundStyle(Color.white.opacity(0.97))
+        .lineLimit(lines)
+        .minimumScaleFactor(0.8)
+        .multilineTextAlignment(textAlignment)
+      if let artist = track?.artist, !artist.isEmpty {
+        Text(artist)
+          .font(Theme.text(artistSize, weight: .semibold))
+          .foregroundStyle(Color.white.opacity(0.74))
+          .lineLimit(1)
+      }
+    }
+    .shadow(color: .black.opacity(0.12), radius: 6, y: 1)
+    .fixedSize(horizontal: false, vertical: true)
+    .id(track?.key)
+    .transition(.opacity.combined(with: .offset(y: 6)))
+    .animation(.easeOut(duration: 0.35), value: track?.key)
+  }
+}
+
+/// Elapsed and remaining time over a thin bar. Ticks once a second, and only while playing.
+private struct SpotifyProgress: View {
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    if spotify.state == .playing {
+      TimelineView(.periodic(from: .now, by: 1)) { context in row(spotify.currentPosition(at: context.date)) }
+    } else {
+      row(spotify.currentPosition())
+    }
+  }
+
+  private func row(_ position: TimeInterval) -> some View {
+    let duration = spotify.track?.duration ?? 0
+    let fraction = duration > 0 ? min(max(position / duration, 0), 1) : 0
+    return VStack(spacing: 7) {
+      GeometryReader { geo in
+        ZStack(alignment: .leading) {
+          Capsule().fill(Color.white.opacity(0.16))
+          Capsule()
+            .fill(Color.white.opacity(spotify.state == .playing ? 0.92 : 0.6))
+            .frame(width: max(5, geo.size.width * fraction))
+        }
+        .frame(height: 5)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture(coordinateSpace: .local) { location in
+          spotify.seek(toFraction: Double(location.x / max(geo.size.width, 1)))
+        }
+      }
+      .frame(height: 18)   // taller than the bar so it is easy to hit
+      .padding(.vertical, -6)
+      HStack {
+        Text(Self.clock(position))
+        Spacer()
+        if duration > 0 { Text("-" + Self.clock(duration - position)) }
+      }
+      .font(Theme.number(12.5, weight: .semibold))
+      .foregroundStyle(Color.white.opacity(0.52))
+    }
+    .animation(nil, value: position)
+  }
+
+  private static func clock(_ t: TimeInterval) -> String {
+    let s = max(0, Int(t.rounded(.down)))
+    return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+  }
+}
+
+private struct SpotifyTransport: View {
+  let main: CGFloat
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    if spotify.automationDenied {
+      Button {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+          NSWorkspace.shared.open(url)
+        }
+      } label: {
+        Label(tr("Spotify 제어 권한 켜기", "Allow controlling Spotify"), systemImage: "lock.fill")
+          .font(Theme.text(14, weight: .semibold))
+          .foregroundStyle(Color.white.opacity(0.85))
+          .padding(.horizontal, 16)
+          .frame(height: 40)
+          .background(Capsule().fill(Color.white.opacity(0.12)))
+          .contentShape(Capsule())
+      }
+      .buttonStyle(PressableStyle())
+    } else {
+      HStack(spacing: main * 0.5) {
+        SpotifyTransportButton(symbol: "backward.fill", size: main * 0.8) { spotify.previous() }
+        SpotifyTransportButton(symbol: spotify.state == .playing ? "pause.fill" : "play.fill", size: main, primary: true) { spotify.playPause() }
+        SpotifyTransportButton(symbol: "forward.fill", size: main * 0.8) { spotify.next() }
+      }
+    }
+  }
+}
+
+private struct SpotifyTransportButton: View {
+  let symbol: String
+  let size: CGFloat
+  var primary = false
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: size * (primary ? 0.6 : 0.46), weight: .bold))
+        .foregroundStyle(Color.white.opacity(primary ? 0.96 : 0.86))
+        .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+        .frame(width: size, height: size * 0.66)
+        .contentShape(Rectangle().inset(by: -10))
+    }
+    .buttonStyle(PressableStyle())
+  }
+}
