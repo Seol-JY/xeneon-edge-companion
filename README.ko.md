@@ -116,9 +116,11 @@ macOS는 개인정보 권한을 코드 서명에 연결합니다. 로컬 인증�
 - tmux가 설치되어 있으면 터미널이 별도 tmux 서버에서 실행되어 앱을 다시 시작해도 유지됩니다. 다른
   터미널에서는 `tmux -L edge attach -t edge`로 접속합니다.
 
-### Claude Code와 Codex 사용량
+### Claude Code, Codex, Grok 사용량
 
-사용량 위젯은 두 도구의 5시간 한도와 주간 한도를 표시합니다. 로그인 토큰은 읽지 않습니다.
+사용량 위젯은 도구마다 한 페이지씩 있어, 위젯을 스와이프하거나 점을 눌러 넘길 수 있습니다. Claude Code와
+Codex는 5시간 한도와 주간 한도를, Grok은 요금제 사용량을 표시합니다. 로그인 토큰은 읽지 않습니다. CLI가
+설치되지 않은 도구는 페이지가 없고, 마지막으로 본 페이지를 기억합니다.
 
 - Claude Code 2.1.80 이상은 설정된 상태줄(status line) 명령에 사용 한도 정보를 전달합니다. 설정 →
   대시보드 → 사용량 → 연결을 누르면 EdgeCompanion이 그 명령으로 등록됩니다. 등록 전에
@@ -126,6 +128,10 @@ macOS는 개인정보 권한을 코드 서명에 연결합니다. 로컬 인증�
   사용률과 초기화 시각뿐이고, Claude Code 상태줄에는 `5h 12% · 7d 30%`가 표시됩니다.
 - Codex는 Codex CLI의 `app-server`에 `account/rateLimits/read`를 요청합니다. 인증 요청은 CLI가 직접
   보냅니다. CLI가 없으면 마지막 세션 기록을 사용합니다.
+- Grok은 Grok Build CLI의 `grok usage --json`을 몇 분마다 실행합니다(실패하면 간격을 늘림). 인증 요청은
+  CLI가 직접 보내며, 응답은 정확한 필드 이름에 의존하지 않고 읽습니다. 설치된 CLI가 아직 요금제
+  사용량을 알려주지 않는 동안(현재 "can't show your plan's usage here yet" 출력)에는 "사용량은 아직
+  제공되지 않아요"를 표시하고, 명령이 동작하면 자동으로 사용량을 보여줍니다.
 
 Anthropic 약관은 Claude 구독의 OAuth 토큰을 다른 앱에서 쓰는 것을 허용하지 않으므로, 상태줄 방식을
 사용합니다.
@@ -151,6 +157,7 @@ Anthropic 약관은 Claude 구독의 OAuth 토큰을 다른 앱에서 쓰는 것
 - Claude Code를 연결하면 `~/.claude/settings.json` 옆에 시각이 붙은 백업을 만든 뒤 파일을 다시
   저장합니다. 연결을 해제하면 해당 항목을 지웁니다.
 - Codex CLI가 없을 때는 최신 Codex 세션 기록에서 `rate_limits` 항목만 읽습니다.
+- Grok 사용량은 `grok usage --json` 실행 결과에서만 가져오며 `~/.grok/auth.json`은 읽지 않습니다.
 - 설정은 사용자 기본값(user defaults)에, 로그는 `~/Library/Logs/EdgeCompanion`에 저장합니다.
 - SMC 센서, DDC, 터치 컨트롤러에 직접 접근해야 해서 샌드박스를 쓰지 않습니다.
 - 일부 기능은 macOS 비공개 API(`IOAVService`를 통한 DDC, 백그라운드 커서 숨김)를 씁니다. 모두 선택
