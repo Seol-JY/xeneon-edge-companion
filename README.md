@@ -29,7 +29,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A Spotify widget: artwork (tap to open Spotify), track, progress (tap to seek) and playback
-  buttons, read from the Spotify desktop app. It never launches Spotify on its own.
+  buttons, read from the Spotify desktop app. It never launches Spotify on its own. Optionally
+  linked to your own Spotify app (Web API), it adds a Spotify Connect device picker with volume,
+  library browsing (playlists, albums, Liked Songs, recently played) and shuffle and repeat.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
@@ -111,6 +113,12 @@ display mode, applies color presets and opens Settings.
 - Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
+- Spotify widget: works as is with the Spotify app on this Mac. For devices, library, shuffle and
+  repeat, open Settings → Dashboard → Spotify: create an app at developer.spotify.com/dashboard,
+  add the redirect URI shown there (`http://127.0.0.1:47823/callback`), tick Web API, add your
+  account under User Management while the app is in development mode, paste its Client ID and
+  click Connect Spotify. No client secret is needed (PKCE). Devices and Library buttons then show
+  on the widget and open a full-width sheet. Controlling playback needs Spotify Premium.
 - Discord widget: works as is. To see members, open Settings → Dashboard → Discord → How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
@@ -161,7 +169,10 @@ MonitorControl.
   Automation permission.
 - Spotify is read the same way, through the desktop app's notifications and AppleScript, only
   while it is running. Covers load from Spotify's image CDN; without Automation the cover is
-  looked up on Spotify's public oEmbed page for the track. The Spotify Web API isn't used.
+  looked up on Spotify's public oEmbed page for the track. The Spotify Web API is used only once
+  you connect your own Spotify app: sign-in uses PKCE through a one-shot listener on
+  127.0.0.1:47823, tokens are kept in the login keychain, and playback state is polled every 30 s
+  only while a Spotify widget is on screen.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

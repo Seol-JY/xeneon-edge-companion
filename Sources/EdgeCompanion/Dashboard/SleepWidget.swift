@@ -101,7 +101,7 @@ struct SleepWidget: View {
       }
     )
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipeUp)) { note in
-      guard let point = note.object as? CGPoint, frame.contains(point) else { return }
+      guard let point = note.object as? CGPoint, frame.contains(point), SpotifyWebAPI.shared.panel == nil else { return }
       arm()
     }
     .onDisappear { disarm(animated: false) }

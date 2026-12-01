@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 
 /// Spotify's current track: artwork (tap to open Spotify), title, artist, a progress bar you can
@@ -6,6 +7,7 @@ import SwiftUI
 /// or large one, compact in a 1×1. Shows an idle card while Spotify is closed or has nothing loaded.
 struct SpotifyWidget: View {
   @ObservedObject private var spotify = SpotifyController.shared
+  @ObservedObject private var web = SpotifyWebAPI.shared
 
   var body: some View {
     WidgetCard {
@@ -16,7 +18,86 @@ struct SpotifyWidget: View {
       }
       .animation(.easeInOut(duration: 0.3), value: spotify.hasTrack)
     }
-    .onAppear { spotify.start() }
+    .overlay(alignment: .bottom) {
+      // Web API failures from the widget's own buttons (the sheet shows its own banner).
+      if web.panel == nil, let problem = web.problem {
+        SpotifyToast(problem: problem)
+          .padding(10)
+          .transition(.opacity.combined(with: .offset(y: 8)))
+      }
+    }
+    .animation(.easeOut(duration: 0.25), value: web.problem)
+    .onAppear {
+      spotify.start()
+      web.retain()
+    }
+    .onDisappear { web.release() }
+  }
+}
+
+/// A short message over the widget; taps dismiss it and it leaves by itself after a few seconds.
+private struct SpotifyToast: View {
+  let problem: SpotifyAPIError
+  @ObservedObject private var web = SpotifyWebAPI.shared
+
+  var body: some View {
+    Button {
+      if problem == .noActiveDevice { web.panel = .devices }
+      web.problem = nil
+    } label: {
+      Text(problem.userMessage)
+        .font(Theme.text(14, weight: .semibold))
+        .foregroundStyle(Theme.textPrimary)
+        .lineLimit(2)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Capsule().fill(Color.black.opacity(0.78)))
+        .overlay(Capsule().strokeBorder(Theme.warning.opacity(0.5), lineWidth: 1))
+        .contentShape(Capsule())
+    }
+    .buttonStyle(PressableStyle())
+    .task(id: problem) {
+      try? await Task.sleep(for: .seconds(5))
+      if web.problem == problem, web.panel == nil { web.problem = nil }
+    }
+  }
+}
+
+/// Devices and Library buttons, shown once the Spotify Web API is connected.
+struct SpotifyWebButtons: View {
+  var size: CGFloat = 40
+  var labeled = false
+  @ObservedObject private var web = SpotifyWebAPI.shared
+
+  var body: some View {
+    if web.isConnected {
+      HStack(spacing: labeled ? 12 : 8) {
+        button(tr("기기", "Devices"), "hifispeaker.2.fill") { web.panel = .devices }
+        button(tr("보관함", "Library"), "square.stack.fill") { web.panel = .library(.playlists) }
+      }
+    }
+  }
+
+  private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Group {
+        if labeled {
+          Label(title, systemImage: symbol)
+            .font(Theme.text(size * 0.36, weight: .semibold))
+            .padding(.horizontal, size * 0.4)
+            .frame(height: size)
+        } else {
+          Image(systemName: symbol)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .frame(width: size, height: size)
+        }
+      }
+      .foregroundStyle(Color.white.opacity(0.88))
+      .background(Capsule().fill(Color.white.opacity(0.12)))
+      .contentShape(Capsule().inset(by: -6))
+    }
+    .buttonStyle(PressableStyle())
   }
 }
 
@@ -44,8 +125,12 @@ private struct SpotifyPlayerView: View {
     return HStack(spacing: 28) {
       SpotifyArtwork(side: art)
       VStack(alignment: .leading, spacing: 0) {
-        SpotifyBadge(size: 13)
-          .padding(.bottom, 10)
+        HStack {
+          SpotifyBadge(size: 13)
+          Spacer()
+          SpotifyWebButtons(size: 40)
+        }
+        .padding(.bottom, 10)
         SpotifyTitle(titleSize: 30, artistSize: 19, lines: 2)
           .padding(.bottom, 20)
         SpotifyProgress()
@@ -66,7 +151,11 @@ private struct SpotifyPlayerView: View {
       HStack(alignment: .bottom, spacing: 14) {
         SpotifyArtwork(side: art)
         VStack(alignment: .leading, spacing: 8) {
-          SpotifyBadge(size: 11.5)
+          HStack {
+            SpotifyBadge(size: 11.5)
+            Spacer(minLength: 4)
+            SpotifyWebButtons(size: 34)
+          }
           SpotifyTitle(titleSize: 19, artistSize: 14.5, lines: 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +170,7 @@ private struct SpotifyPlayerView: View {
 
   /// 1×2 and 2×2: large artwork on top, centred text and controls below.
   private func stacked(w: CGFloat, h: CGFloat) -> some View {
-    let art = max(80, min(w * 0.95, h - 230))
+    let art = max(80, min(w * 0.95, h - (SpotifyWebAPI.shared.isConnected ? 290 : 230)))
     return VStack(spacing: 0) {
       SpotifyArtwork(side: art)
       Spacer(minLength: 14)
@@ -90,6 +179,10 @@ private struct SpotifyPlayerView: View {
       SpotifyProgress()
       Spacer(minLength: 12)
       SpotifyTransport(main: 58)
+      if SpotifyWebAPI.shared.isConnected {
+        Spacer(minLength: 12)
+        SpotifyWebButtons(size: 44, labeled: true)
+      }
     }
     .frame(maxWidth: .infinity)
   }
@@ -126,6 +219,10 @@ private struct SpotifyIdleView: View {
             }
             .buttonStyle(PressableStyle())
             .padding(.top, 10)
+          }
+          if SpotifyWebAPI.shared.isConnected {
+            SpotifyWebButtons(size: 38, labeled: w > 300)
+              .padding(.top, actionTitle == nil ? 10 : 2)
           }
         }
         .multilineTextAlignment(w > h * 1.3 ? .leading : .center)
@@ -344,6 +441,7 @@ private struct SpotifyProgress: View {
 private struct SpotifyTransport: View {
   let main: CGFloat
   @ObservedObject private var spotify = SpotifyController.shared
+  @ObservedObject private var web = SpotifyWebAPI.shared
 
   var body: some View {
     if spotify.automationDenied {
@@ -362,10 +460,17 @@ private struct SpotifyTransport: View {
       }
       .buttonStyle(PressableStyle())
     } else {
-      HStack(spacing: main * 0.5) {
+      HStack(spacing: main * (web.isConnected ? 0.36 : 0.5)) {
+        if web.isConnected {
+          SpotifyModeButton(symbol: "shuffle", size: main * 0.62, on: web.playback?.shuffle ?? false) { web.toggleShuffle() }
+        }
         SpotifyTransportButton(symbol: "backward.fill", size: main * 0.8) { spotify.previous() }
         SpotifyTransportButton(symbol: spotify.state == .playing ? "pause.fill" : "play.fill", size: main, primary: true) { spotify.playPause() }
         SpotifyTransportButton(symbol: "forward.fill", size: main * 0.8) { spotify.next() }
+        if web.isConnected {
+          let mode = web.playback?.repeatMode ?? .off
+          SpotifyModeButton(symbol: mode == .track ? "repeat.1" : "repeat", size: main * 0.62, on: mode != .off) { web.cycleRepeat() }
+        }
       }
     }
   }
@@ -384,6 +489,28 @@ private struct SpotifyTransportButton: View {
         .foregroundStyle(Color.white.opacity(primary ? 0.96 : 0.86))
         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
         .frame(width: size, height: size * 0.66)
+        .contentShape(Rectangle().inset(by: -10))
+    }
+    .buttonStyle(PressableStyle())
+  }
+}
+
+/// Shuffle and repeat (Web API): green with a dot while on, like Spotify's own buttons.
+private struct SpotifyModeButton: View {
+  let symbol: String
+  let size: CGFloat
+  let on: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: size * 0.6, weight: .bold))
+        .foregroundStyle(on ? SpotifyStyle.green : Color.white.opacity(0.6))
+        .frame(width: size, height: size * 0.9)
+        .overlay(alignment: .bottom) {
+          Circle().fill(SpotifyStyle.green).frame(width: 4, height: 4).offset(y: 6).opacity(on ? 1 : 0)
+        }
         .contentShape(Rectangle().inset(by: -10))
     }
     .buttonStyle(PressableStyle())
