@@ -1,41 +1,89 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 
-/// Claude Code and Codex usage limits in one card: each service's 5-hour and weekly windows.
-/// Each service is named in its top-left corner and its windows use the full width.
+/// AI usage limits, one page per engine (Claude Code, Codex, Grok). Swipe the widget or tap its dots
+/// to change engine; each page uses the whole card for that engine's windows, reset times and plan.
+/// Engines whose CLI isn't installed have no page, and the page last viewed is remembered.
 struct UsageWidget: View {
+  let id: UUID
   @ObservedObject private var service = UsageService.shared
+  @ObservedObject private var pager = TilePager.shared
+
+  private static let savedKey = "pro.seol.EdgeCompanion.usageEngine"
+
+  private var engines: [UsageEngine] {
+    var hidden = Set<UsageEngine>()
+    if service.grok == .notInstalled { hidden.insert(.grok) }
+    if case .ready = service.codex {} else if CodexUsage.findBinary() == nil { hidden.insert(.codex) }
+    return UsagePageModel.engines(hidden: hidden)
+  }
 
   var body: some View {
-    WidgetCard {
-      GeometryReader { geo in
-        let wide = geo.size.width >= 520
-        VStack(alignment: .leading, spacing: 0) {
-          ServiceUsage(service: .claude, state: service.claude, now: service.now, wide: wide)
-            .frame(maxHeight: .infinity)
-          Divider().overlay(Theme.cardBorder)
-          ServiceUsage(service: .codex, state: service.codex, now: service.now, wide: wide)
-            .frame(maxHeight: .infinity)
-        }
-      }
+    let engines = self.engines
+    PagedCard(id: id, count: engines.count) { page in
+      EnginePage(engine: UsagePageModel.engine(at: page, in: engines), service: service)
     }
-    .onAppear { service.retain(.aiUsage) }
+    .onAppear {
+      service.retain(.aiUsage)
+      let saved = UserDefaults.standard.string(forKey: Self.savedKey)
+      let index = UsagePageModel.restoredIndex(saved: saved, engines: engines)
+      if index > 0 { pager.show(id, page: index) }
+    }
     .onDisappear { service.release(.aiUsage) }
+    .onChange(of: pager.page(of: id)) { _, page in
+      UserDefaults.standard.set(UsagePageModel.engine(at: page, in: engines).rawValue, forKey: Self.savedKey)
+    }
+    .onChange(of: engines) { old, new in
+      // A page appeared or went away: keep the same engine on screen.
+      let current = UsagePageModel.engine(at: pager.page(of: id), in: old)
+      pager.show(id, page: UsagePageModel.pageKeeping(current, in: new, fallback: pager.page(of: id)))
+    }
   }
 }
 
 enum AIService {
-  case claude, codex
+  case claude, codex, grok
 
-  var name: String { self == .claude ? "Claude Code" : "Codex" }
-  var tint: Color { self == .claude ? Color(red: 0.87, green: 0.50, blue: 0.36) : Color(red: 0.55, green: 0.74, blue: 0.99) }
-  var fallbackSymbol: String { self == .claude ? "sparkle" : "chevron.left.forwardslash.chevron.right" }
+  init(_ engine: UsageEngine) {
+    switch engine {
+    case .claude: self = .claude
+    case .codex: self = .codex
+    case .grok: self = .grok
+    }
+  }
+
+  var name: String {
+    switch self {
+    case .claude: return "Claude Code"
+    case .codex: return "Codex"
+    case .grok: return "Grok"
+    }
+  }
+
+  var tint: Color {
+    switch self {
+    case .claude: return Color(red: 0.87, green: 0.50, blue: 0.36)
+    case .codex: return Color(red: 0.55, green: 0.74, blue: 0.99)
+    case .grok: return Color(red: 0.80, green: 0.83, blue: 0.90)
+    }
+  }
+
+  var fallbackSymbol: String {
+    switch self {
+    case .claude: return "sparkle"
+    case .codex: return "chevron.left.forwardslash.chevron.right"
+    case .grok: return "multiply"
+    }
+  }
 
   /// Taken at run time from the apps installed on this Mac, so no logo files ship with this project.
   var appPaths: [String] {
-    self == .claude
-      ? ["/Applications/Claude.app", "\(NSHomeDirectory())/Applications/Claude.app"]
-      : ["/Applications/Codex.app", "/Applications/ChatGPT.app", "\(NSHomeDirectory())/Applications/ChatGPT.app"]
+    switch self {
+    case .claude: return ["/Applications/Claude.app", "\(NSHomeDirectory())/Applications/Claude.app"]
+    case .codex: return ["/Applications/Codex.app", "/Applications/ChatGPT.app", "\(NSHomeDirectory())/Applications/ChatGPT.app"]
+    case .grok: return ["/Applications/Grok.app", "\(NSHomeDirectory())/Applications/Grok.app"]
+    }
   }
 }
 
@@ -52,54 +100,131 @@ private enum AppIconCache {
   }
 }
 
-/// The service named small in the top-left corner; its two windows share the full width below.
-private struct ServiceUsage: View {
-  let service: AIService
-  let state: UsageState
-  let now: Date
-  let wide: Bool
+/// What one page shows: windows to draw as bars, or a status message.
+private enum PageContent {
+  case windows(UsageSnapshot, fiveHourLabel: String?, weeklyLabel: String)
+  case message(title: String, detail: String?)
+}
+
+/// One engine's page: its name, plan badge and windows, using the full card.
+private struct EnginePage: View {
+  let engine: UsageEngine
+  @ObservedObject var service: UsageService
+
+  private var ai: AIService { AIService(engine) }
+
+  private var content: PageContent {
+    switch engine {
+    case .claude: return Self.content(for: service.claude)
+    case .codex: return Self.content(for: service.codex)
+    case .grok: return Self.grokContent(service.grok)
+    }
+  }
+
+  private static func content(for state: UsageState) -> PageContent {
+    switch state {
+    case .waiting: return .message(title: tr("확인 중…", "Checking…"), detail: nil)
+    case let .unavailable(message): return .message(title: message, detail: nil)
+    case let .ready(snapshot): return .windows(snapshot, fiveHourLabel: tr("5시간", "5 hours"), weeklyLabel: tr("주간", "Weekly"))
+    }
+  }
+
+  private static func grokContent(_ state: GrokState) -> PageContent {
+    switch state {
+    case .waiting:
+      return .message(title: tr("확인 중…", "Checking…"), detail: nil)
+    case .notInstalled:
+      return .message(title: tr("Grok CLI를 찾지 못했어요", "Grok CLI not found"), detail: tr("x.ai/cli/install.sh로 설치하세요", "Install it from x.ai/cli/install.sh"))
+    case .notSignedIn:
+      return .message(title: tr("로그인이 필요해요", "Not signed in"), detail: tr("터미널에서 grok login을 실행하세요", "Run grok login in Terminal"))
+    case .notAvailableYet:
+      return .message(
+        title: tr("사용량은 아직 제공되지 않아요", "Usage not available yet"),
+        detail: tr("Grok CLI가 아직 요금제 사용량을 알려주지 않아요. 제공되면 자동으로 표시돼요.",
+                   "The Grok CLI can't report plan usage yet. This page fills in on its own once it can."))
+    case .managedByTeam:
+      return .message(title: tr("사용량 한도는 팀이 관리해요", "Limits managed by your team"), detail: nil)
+    case .unrecognized:
+      return .message(title: tr("Grok: 알 수 없는 사용량 형식", "Grok: unrecognized usage format"), detail: tr("자세한 내용은 EdgeCompanion 로그에 있어요", "Details are in the EdgeCompanion log"))
+    case .failed:
+      return .message(title: tr("Grok 사용량을 읽지 못했어요", "Couldn't read Grok usage"), detail: nil)
+    case let .ready(snapshot, period):
+      let label: String
+      switch period {
+      case .weekly: label = tr("주간", "Weekly")
+      case .monthly: label = tr("월간", "Monthly")
+      case nil: label = tr("사용량", "Usage")
+      }
+      return .windows(snapshot, fiveHourLabel: nil, weeklyLabel: label)
+    }
+  }
+
+  /// Grok's "not available yet" and friends are shown dimmed so the page reads as inactive.
+  private var dimmed: Bool {
+    guard engine == .grok else { return false }
+    if case .message = content { return true }
+    return false
+  }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: wide ? 12 : 9) {
-      Spacer(minLength: 0)
-      HStack(spacing: 8) {
-        ServiceIcon(service: service).frame(width: 20, height: 20)
-        Text(service.name).font(Theme.text(13.5, weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
-        badges
+    GeometryReader { geo in
+      let wide = geo.size.width >= 520
+      let stacked = !wide && geo.size.height >= 230
+      let large = wide || stacked
+      VStack(alignment: .leading, spacing: large ? 18 : 12) {
+        Spacer(minLength: 0)
+        header(large: large)
+        body(for: content, wide: wide, stacked: stacked, large: large)
         Spacer(minLength: 0)
       }
-      switch state {
-      case .waiting:
-        status(tr("확인 중…", "Checking…"))
-      case let .unavailable(message):
-        status(message)
-      case let .ready(snapshot):
-        HStack(spacing: wide ? 28 : 16) {
-          BarStat(label: tr("5시간", "5 hours"), window: snapshot.fiveHour?.current(at: now), tint: service.tint, now: now, large: wide)
-          BarStat(label: tr("주간", "Weekly"), window: snapshot.weekly?.current(at: now), tint: service.tint, now: now, large: wide)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .opacity(dimmed ? 0.7 : 1)
+    }
+  }
+
+  private func header(large: Bool) -> some View {
+    HStack(spacing: 10) {
+      ServiceIcon(service: ai).frame(width: large ? 28 : 22, height: large ? 28 : 22)
+      Text(ai.name).font(Theme.text(large ? 18 : 14.5, weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+      if case let .windows(snapshot, _, _) = content {
+        if let plan = snapshot.plan {
+          Text(plan.uppercased())
+            .font(Theme.text(10.5, weight: .bold))
+            .foregroundStyle(ai.tint)
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Capsule().fill(ai.tint.opacity(0.16)))
+        }
+        if snapshot.fromLog {
+          Text(tr("마지막 기록", "Last log")).font(Theme.text(12, weight: .medium)).foregroundStyle(Theme.textTertiary)
         }
       }
       Spacer(minLength: 0)
     }
   }
 
-  @ViewBuilder private var badges: some View {
-    HStack(spacing: 6) {
-      if case let .ready(snapshot) = state, let plan = snapshot.plan {
-        Text(plan.uppercased())
-          .font(Theme.text(10, weight: .bold))
-          .foregroundStyle(service.tint)
-          .padding(.horizontal, 6).padding(.vertical, 1.5)
-          .background(Capsule().fill(service.tint.opacity(0.16)))
+  @ViewBuilder
+  private func body(for content: PageContent, wide: Bool, stacked: Bool, large: Bool) -> some View {
+    switch content {
+    case let .message(title, detail):
+      VStack(alignment: .leading, spacing: 6) {
+        Text(title).font(Theme.text(large ? 17 : 14.5, weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(2)
+        if let detail {
+          Text(detail).font(Theme.text(large ? 14 : 12.5)).foregroundStyle(Theme.textTertiary).lineLimit(3)
+        }
       }
-      if case let .ready(snapshot) = state, snapshot.fromLog {
-        Text(tr("마지막 기록", "Last log")).font(Theme.text(11, weight: .medium)).foregroundStyle(Theme.textTertiary)
+    case let .windows(snapshot, fiveHourLabel, weeklyLabel):
+      let bars = Group {
+        if let fiveHourLabel {
+          BarStat(label: fiveHourLabel, window: snapshot.fiveHour?.current(at: service.now), tint: ai.tint, now: service.now, large: large)
+        }
+        BarStat(label: weeklyLabel, window: snapshot.weekly?.current(at: service.now), tint: ai.tint, now: service.now, large: large)
+      }
+      if stacked {
+        VStack(alignment: .leading, spacing: 18) { bars }
+      } else {
+        HStack(spacing: wide ? 36 : 16) { bars }
       }
     }
-  }
-
-  private func status(_ text: String) -> some View {
-    Text(text).font(Theme.text(13)).foregroundStyle(Theme.textTertiary).lineLimit(2)
   }
 }
 
@@ -124,19 +249,19 @@ private struct BarStat: View {
   var large = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: large ? 7 : 5) {
+    VStack(alignment: .leading, spacing: large ? 8 : 5) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Text(label).font(Theme.text(large ? 14 : 12.5, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+        Text(label).font(Theme.text(large ? 15 : 12.5, weight: .semibold)).foregroundStyle(Theme.textSecondary)
         Spacer(minLength: 4)
         HStack(alignment: .firstTextBaseline, spacing: 1) {
           Text(window.map { "\(Int($0.usedPercent.rounded()))" } ?? "—")
-            .font(Theme.number(large ? 28 : 22, weight: .bold))
-          Text("%").font(Theme.number(large ? 15 : 13, weight: .semibold)).opacity(0.8)
+            .font(Theme.number(large ? 40 : 24, weight: .bold))
+          Text("%").font(Theme.number(large ? 20 : 13, weight: .semibold)).opacity(0.8)
         }
         .foregroundStyle(UsageColors.color(window, tint))
       }
-      UsageBar(value: (window?.usedPercent ?? 0) / 100, tint: UsageColors.color(window, tint), height: large ? 10 : 8)
-      Text(UsageColors.resetText(window, now: now)).font(Theme.text(large ? 12.5 : 11.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+      UsageBar(value: (window?.usedPercent ?? 0) / 100, tint: UsageColors.color(window, tint), height: large ? 12 : 8)
+      Text(UsageColors.resetText(window, now: now)).font(Theme.text(large ? 13.5 : 11.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
     }
     .frame(maxWidth: .infinity)
   }

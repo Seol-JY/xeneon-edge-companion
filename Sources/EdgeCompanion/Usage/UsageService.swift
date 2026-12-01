@@ -1,4 +1,5 @@
 import Combine
+import EdgeCore
 import Foundation
 
 /// One rate-limit window: how much is used and when it resets.
@@ -28,17 +29,31 @@ enum UsageState: Equatable {
   case ready(UsageSnapshot)
 }
 
-/// Claude Code and Codex usage limits for the dashboard, without handling any credentials:
+/// What the Grok page shows. `ready` carries the weekly window; the rest are the reasons it can't.
+enum GrokState: Equatable {
+  case waiting
+  case notInstalled
+  case notSignedIn
+  case notAvailableYet
+  case managedByTeam
+  case unrecognized
+  case failed
+  case ready(UsageSnapshot, GrokUsageWindow.Period?)
+}
+
+/// Claude Code, Codex and Grok usage limits for the dashboard, without handling any credentials:
 /// - Claude: Claude Code hands `rate_limits` to its status line command; ours stores just those
 ///   numbers in a file this service watches (official, offline). See `ClaudeStatusLine`.
 /// - Codex: the Codex CLI's own `app-server` answers `account/rateLimits/read`; it does the
 ///   authenticated request itself. See `CodexUsage`.
+/// - Grok: the Grok CLI's `grok usage --json`, also run by the CLI itself. See `GrokUsage`.
 @MainActor
 final class UsageService: ObservableObject {
   static let shared = UsageService()
 
   @Published private(set) var claude: UsageState = .waiting
   @Published private(set) var codex: UsageState = .waiting
+  @Published private(set) var grok: GrokState = .waiting
   /// Ticks once a minute so reset countdowns and expired windows refresh.
   @Published private(set) var now = Date()
 
@@ -49,6 +64,11 @@ final class UsageService: ObservableObject {
   private var codexQuerying = false
   private var lastCodexQuery = Date.distantPast
   private var lastCodexActivity: Date?
+  private var grokTimer: Timer?
+  private var grokQuerying = false
+  private var nextGrokQuery = Date.distantPast
+  private var grokFailures = 0
+  private var lastGrokNote: String?
 
   /// The usage widget calls this on appear/disappear; watchers run only while it is shown.
   func retain(_ kind: WidgetKind) {
@@ -57,6 +77,7 @@ final class UsageService: ObservableObject {
     guard users == 1 else { return }
     startClaude()
     startCodex()
+    startGrok()
     startMinuteTimer()
   }
 
@@ -68,6 +89,8 @@ final class UsageService: ObservableObject {
     claudeWatcher = nil
     codexTimer?.invalidate()
     codexTimer = nil
+    grokTimer?.invalidate()
+    grokTimer = nil
     minuteTimer?.invalidate()
     minuteTimer = nil
   }
@@ -149,6 +172,88 @@ final class UsageService: ObservableObject {
           self.codex = .unavailable(error.message)
         }
       }
+    }
+  }
+
+  // MARK: Grok
+
+  private func startGrok() {
+    nextGrokQuery = .distantPast
+    queryGrok()
+    let t = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, Date() >= self.nextGrokQuery else { return }
+        self.queryGrok()
+      }
+    }
+    t.tolerance = 10
+    RunLoop.main.add(t, forMode: .common)
+    grokTimer = t
+  }
+
+  func queryGrok() {
+    guard !grokQuerying else { return }
+    grokQuerying = true
+    Task.detached(priority: .utility) {
+      let result = GrokUsage.fetch()
+      await MainActor.run {
+        self.grokQuerying = false
+        self.applyGrok(result)
+      }
+    }
+  }
+
+  private func applyGrok(_ result: GrokUsage.Fetch) {
+    var next: GrokState
+    switch result {
+    case .notInstalled: next = .notInstalled
+    case .failed: next = .failed
+    case let .outcome(outcome):
+      switch outcome {
+      case let .active(window):
+        let snapshot = UsageSnapshot(
+          fiveHour: nil,
+          weekly: UsageWindow(usedPercent: window.usedPercent, resetsAt: window.resetsAt),
+          updatedAt: Date(), plan: nil)
+        next = .ready(snapshot, window.period)
+      case .notSignedIn: next = .notSignedIn
+      case .notAvailableYet: next = .notAvailableYet
+      case .managedByTeam: next = .managedByTeam
+      case let .unrecognized(keys):
+        next = .unrecognized
+        // Names only, never values, so the shape can be fixed without exposing account data.
+        let note = "Grok usage JSON not recognized; top-level keys: \(keys.joined(separator: ", "))"
+        if note != lastGrokNote {
+          lastGrokNote = note
+          Log.info(.dashboard, note)
+        }
+      }
+    }
+
+    if case .ready = next {
+      grokFailures = 0
+    } else {
+      grokFailures += 1
+      // Keep the last good value through a hiccup, but not forever.
+      if case let .ready(snapshot, _) = grok, Date().timeIntervalSince(snapshot.updatedAt) < 6 * 3600 { next = grok }
+    }
+    nextGrokQuery = Date().addingTimeInterval(GrokUsageParser.pollDelay(failures: grokFailures))
+    if next != grok {
+      grok = next
+      Log.info(.dashboard, "Grok usage: \(Self.describe(next))")
+    }
+  }
+
+  private static func describe(_ state: GrokState) -> String {
+    switch state {
+    case let .ready(snapshot, _): return "active (\(Int((snapshot.weekly?.usedPercent ?? 0).rounded()))% used)"
+    case .waiting: return "waiting"
+    case .notInstalled: return "CLI not installed"
+    case .notSignedIn: return "not signed in"
+    case .notAvailableYet: return "not available yet"
+    case .managedByTeam: return "managed by team"
+    case .unrecognized: return "unrecognized format"
+    case .failed: return "query failed"
     }
   }
 }

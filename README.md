@@ -120,10 +120,11 @@ display mode, applies color presets and opens Settings.
 - If tmux is installed, the terminal runs in its own tmux server and keeps running when the app
   restarts. Attach from another terminal with `tmux -L edge attach -t edge`.
 
-### Claude Code and Codex usage
+### Claude Code, Codex and Grok usage
 
-The usage widget shows the 5-hour and weekly limits of both tools. It does not read any login
-tokens.
+The usage widget has one page per tool: swipe it or tap its dots to switch. Claude Code and Codex
+show their 5-hour and weekly limits, Grok its plan usage window. It does not read any login
+tokens. Tools whose CLI isn't installed have no page, and the page you last viewed is remembered.
 
 - Claude Code 2.1.80 and later pass rate-limit data to the configured status line command.
   Settings → Dashboard → Usage limits → Connect registers EdgeCompanion as that command. It backs
@@ -131,6 +132,12 @@ tokens.
   percentages and reset times are stored. Claude Code's status line then shows `5h 12% · 7d 30%`.
 - For Codex, the app asks the Codex CLI's `app-server` (`account/rateLimits/read`); the CLI makes
   the authenticated request itself. Without the CLI, the last session log is used.
+- For Grok, the app runs the Grok Build CLI's `grok usage --json` every few minutes (backing off
+  after failures); the CLI makes the authenticated request itself. The reply is read without
+  depending on exact field names. Until the installed CLI can report plan usage (it currently
+  prints "can't show your plan's usage here yet"), the Grok page shows "Usage not available yet"
+  and starts showing the usage on its own once the command works. If the JSON has no usage window
+  it shows "unrecognized usage format" and logs only the top-level key names.
 
 Anthropic's terms don't allow using a Claude subscription's OAuth token in other apps, which is
 why the status line is used instead.
@@ -146,8 +153,8 @@ MonitorControl.
 
 - Network requests are made only by features you turn on: the web page widget loads its page,
   and for Apple Music tracks without artwork the track's title and artist are sent to Apple's
-  iTunes Search API to find the cover. The Codex CLI makes its own request when the usage widget
-  is shown. A linked Discord widget exchanges its token with discord.com and loads avatars from
+  iTunes Search API to find the cover. The Codex and Grok CLIs make their own requests when the
+  usage widget is shown. A linked Discord widget exchanges its token with discord.com and loads avatars from
   Discord's CDN.
 - Discord is read over the desktop client's local RPC socket; the Client Secret and tokens are
   kept in the login keychain. Without a link, only Core Audio's list of which apps use the
@@ -159,6 +166,7 @@ MonitorControl.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
+- Grok usage comes from running `grok usage --json`; `~/.grok/auth.json` is never read.
 - Settings are stored in user defaults and logs in `~/Library/Logs/EdgeCompanion`.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
