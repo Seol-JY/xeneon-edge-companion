@@ -148,7 +148,7 @@ struct WidgetHost: View {
     case .terminal: TerminalCard(session: TerminalSession.shared)
     case .clock: ClockWidget(id: slot.id, size: slot.size)
     case .launcher: LauncherWidget(items: SettingsStore.shared.settings.launcherItems)
-    case .aiUsage: UsageWidget()
+    case .aiUsage: UsageWidget(id: slot.id)
     case .timer: TimerWidget()
     case .volume: VolumeWidget(id: slot.id)
     case .sleep: SleepWidget()
