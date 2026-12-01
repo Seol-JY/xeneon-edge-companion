@@ -1,11 +1,12 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 
 /// What Spotify is playing, for the Spotify widget. Track and state changes arrive with Spotify's
 /// `com.spotify.client.PlaybackStateChanged` distributed notification (no permission, no polling).
-/// The artwork URL, a position resync while playing, and the transport buttons go through Spotify's
-/// AppleScript dictionary, which macOS gates behind a one-time Automation prompt; without it the
-/// widget still shows the track from the notification.
+/// The artwork URL, a position resync while playing, the transport buttons and volume go through
+/// Spotify's AppleScript dictionary, which macOS gates behind a one-time Automation prompt; without
+/// it the widget still shows the track from the notification.
 ///
 /// Nothing here launches Spotify: a script only runs after `NSRunningApplication` reports Spotify
 /// as running, and each script checks again (`if application id … is running`) before it talks
@@ -39,9 +40,16 @@ final class SpotifyController: ObservableObject {
   @Published private(set) var position: TimeInterval = 0
   @Published private(set) var positionDate = Date()
   @Published private(set) var automationDenied = false
+  /// Spotify's sound volume, 0...100; `nil` when Spotify is closed or the value hasn't been read.
+  @Published private(set) var volume: Int?
 
   /// A track is loaded (playing or paused).
   var hasTrack: Bool { (state == .playing || state == .paused) && track != nil }
+
+  /// Volume can be shown and changed while the Spotify app is running and Automation is allowed.
+  var volumeAvailable: Bool {
+    (state == .playing || state == .paused || state == .idle) && !automationDenied
+  }
 
   static var appURL: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
   static var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
@@ -52,6 +60,12 @@ final class SpotifyController: ObservableObject {
   private var pendingInfo: DispatchWorkItem?
   /// State from a notification or a button wins over AppleScript reads until then.
   private var stateHeldUntil = Date.distantPast
+  /// Optimistic volume wins over AppleScript reads until then.
+  private var volumeHeldUntil = Date.distantPast
+  private var volumeWork: DispatchWorkItem?
+  private var pendingVolume: Int?
+  /// Last non-zero volume, used to unmute (Spotify has no mute property).
+  private var volumeBeforeMute: Int?
   private var resync: Timer?
   /// Artwork URLs by track key, from AppleScript or Spotify's oEmbed page.
   private var artURLs: [String: URL] = [:]
@@ -164,6 +178,44 @@ final class SpotifyController: ObservableObject {
     command("set player position to \(target)")
   }
 
+  /// Sets Spotify's sound volume (0...100). Slider drags are debounced; `flush` sends at once
+  /// (buttons, mute, and the end of a drag). Never launches Spotify.
+  func setVolume(_ percent: Int, flush: Bool = false) {
+    guard Self.isRunning, !automationDenied else { return }
+    let value = SpotifyVolume.clamp(percent)
+    volume = value
+    if value > 0 { volumeBeforeMute = value }
+    volumeHeldUntil = Date().addingTimeInterval(2)
+    pendingVolume = value
+    volumeWork?.cancel()
+    if flush {
+      sendVolume(value)
+      pendingVolume = nil
+      return
+    }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, let v = self.pendingVolume else { return }
+      self.pendingVolume = nil
+      self.sendVolume(v)
+    }
+    volumeWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + SpotifyVolume.debounce, execute: work)
+  }
+
+  func stepVolume(_ delta: Int) {
+    setVolume((volume ?? 50) + delta, flush: true)
+  }
+
+  func toggleMute() {
+    let change = SpotifyVolume.toggleMute(current: volume ?? 0, remembered: volumeBeforeMute)
+    volumeBeforeMute = change.remembered
+    setVolume(change.volume, flush: true)
+  }
+
+  private func sendVolume(_ value: Int) {
+    command("set sound volume to \(value)")
+  }
+
   /// Brings Spotify to the front, launching it if needed. Only called from a tap.
   func openSpotify() {
     guard let url = Self.appURL else { return }
@@ -197,12 +249,13 @@ final class SpotifyController: ObservableObject {
     tell application id "com.spotify.client"
       with timeout of 3 seconds
         set s to player state
-        if s is stopped then return {s}
+        set vol to sound volume
+        if s is stopped then return {s, vol}
         try
           set t to current track
-          return {s, player position, name of t, artist of t, album of t, duration of t, artwork url of t, id of t}
+          return {s, player position, name of t, artist of t, album of t, duration of t, artwork url of t, id of t, vol}
         on error
-          return {s, player position}
+          return {s, player position, vol}
         end try
       end timeout
     end tell
@@ -245,7 +298,25 @@ final class SpotifyController: ObservableObject {
       }
       if let artURL, let key = track?.key { self.artURLs[key] = artURL }
       self.apply(state: state, track: state == .idle ? nil : track, position: state == .idle ? 0 : position)
+      self.applyVolume(from: list)
     }
+  }
+
+  /// Volume is the last item in every snapshot that found Spotify running.
+  private func applyVolume(from list: NSAppleEventDescriptor) {
+    guard Date() >= volumeHeldUntil || volume == nil else { return }
+    guard list.numberOfItems >= 2, let raw = Self.intValue(list.atIndex(list.numberOfItems)) else { return }
+    let value = SpotifyVolume.clamp(raw)
+    volume = value
+    if value > 0 { volumeBeforeMute = value }
+  }
+
+  private static func intValue(_ d: NSAppleEventDescriptor?) -> Int? {
+    guard let d else { return nil }
+    if let s = d.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), let v = Int(s) { return v }
+    let n = d.int32Value
+    if n != 0 || d.descriptorType != typeNull { return Int(n) }
+    return nil
   }
 
   private static func playerState(_ d: NSAppleEventDescriptor?) -> State {
@@ -373,6 +444,11 @@ final class SpotifyController: ObservableObject {
     }
     if newTrack != track { track = newTrack }
     if newState != state { state = newState }
+    if newState == .notRunning || newState == .notInstalled {
+      volume = nil
+      volumeWork?.cancel()
+      pendingVolume = nil
+    }
     updateArtwork()
     updateResync()
   }

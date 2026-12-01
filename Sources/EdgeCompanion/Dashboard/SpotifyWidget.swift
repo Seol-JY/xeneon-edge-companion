@@ -1,9 +1,11 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 
 /// Spotify's current track: artwork (tap to open Spotify), title, artist, a progress bar you can
-/// tap to seek, and previous / play-pause / next. Side by side in a wide card, stacked in a tall
-/// or large one, compact in a 1×1. Shows an idle card while Spotify is closed or has nothing loaded.
+/// tap to seek, previous / play-pause / next, and volume (a slider you can drag or tap; − / + on a
+/// compact 1×1). Side by side in a wide card, stacked in a tall or large one, compact in a 1×1.
+/// Shows an idle card while Spotify is closed or has nothing loaded.
 struct SpotifyWidget: View {
   @ObservedObject private var spotify = SpotifyController.shared
 
@@ -52,6 +54,8 @@ private struct SpotifyPlayerView: View {
           .padding(.bottom, 16)
         SpotifyTransport(main: 58)
           .frame(maxWidth: .infinity)
+        SpotifyVolumeControl(style: .bar)
+          .padding(.top, 12)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .frame(maxHeight: .infinity, alignment: .center)
@@ -59,7 +63,8 @@ private struct SpotifyPlayerView: View {
     .frame(maxHeight: .infinity)
   }
 
-  /// 1×1: small artwork beside the title, controls underneath.
+  /// 1×1: small artwork beside the title, controls underneath. Volume is − / + when the
+  /// card is too narrow for a slider; a slim bar is used when there is enough width.
   private func compact(w: CGFloat, h: CGFloat) -> some View {
     let art = min(w * 0.4, h * 0.4)
     return VStack(alignment: .leading, spacing: 0) {
@@ -71,17 +76,19 @@ private struct SpotifyPlayerView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      Spacer(minLength: 10)
+      Spacer(minLength: 8)
       SpotifyProgress()
-      Spacer(minLength: 10)
+      Spacer(minLength: 8)
       SpotifyTransport(main: 50)
         .frame(maxWidth: .infinity)
+      SpotifyVolumeControl(style: w >= 300 ? .bar : .stepper)
+        .padding(.top, 8)
     }
   }
 
   /// 1×2 and 2×2: large artwork on top, centred text and controls below.
   private func stacked(w: CGFloat, h: CGFloat) -> some View {
-    let art = max(80, min(w * 0.95, h - 230))
+    let art = max(80, min(w * 0.95, h - 280))
     return VStack(spacing: 0) {
       SpotifyArtwork(side: art)
       Spacer(minLength: 14)
@@ -90,6 +97,8 @@ private struct SpotifyPlayerView: View {
       SpotifyProgress()
       Spacer(minLength: 12)
       SpotifyTransport(main: 58)
+      SpotifyVolumeControl(style: .bar)
+        .padding(.top, 12)
     }
     .frame(maxWidth: .infinity)
   }
@@ -126,6 +135,10 @@ private struct SpotifyIdleView: View {
             }
             .buttonStyle(PressableStyle())
             .padding(.top, 10)
+          }
+          if spotify.volumeAvailable {
+            SpotifyVolumeControl(style: w >= 300 ? .bar : .stepper)
+              .padding(.top, 10)
           }
         }
         .multilineTextAlignment(w > h * 1.3 ? .leading : .center)
@@ -338,6 +351,123 @@ private struct SpotifyProgress: View {
   private static func clock(_ t: TimeInterval) -> String {
     let s = max(0, Int(t.rounded(.down)))
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+  }
+}
+
+/// Volume of the Spotify app. A touch-friendly slider on 2×1 and 2×2 (drag, or tap a point);
+/// − / + and mute on a compact 1×1 that cannot fit a bar. Hidden while Spotify is closed or
+/// Automation is denied. Mute is volume 0: Spotify has no mute property.
+private struct SpotifyVolumeControl: View {
+  enum Style { case bar, stepper }
+  var style: Style
+  @ObservedObject private var spotify = SpotifyController.shared
+
+  var body: some View {
+    if spotify.volumeAvailable {
+      Group {
+        if style == .bar { bar } else { stepper }
+      }
+    }
+  }
+
+  private var bar: some View {
+    HStack(spacing: 10) {
+      muteButton(size: 30)
+      SpotifyVolumeSlider(percent: spotify.volume ?? 0,
+                          onChange: { spotify.setVolume($0) },
+                          onFlush: { spotify.setVolume($0, flush: true) })
+      Text("\(spotify.volume ?? 0)")
+        .font(Theme.number(13, weight: .semibold))
+        .monospacedDigit()
+        .foregroundStyle(Color.white.opacity(0.7))
+        .frame(width: 28, alignment: .trailing)
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private var stepper: some View {
+    HStack(spacing: 8) {
+      muteButton(size: 28)
+      Spacer(minLength: 0)
+      stepButton("minus") { spotify.stepVolume(-10) }
+      Text("\(spotify.volume ?? 0)")
+        .font(Theme.number(14, weight: .semibold))
+        .monospacedDigit()
+        .foregroundStyle(Color.white.opacity(0.8))
+        .frame(width: 28, alignment: .center)
+      stepButton("plus") { spotify.stepVolume(10) }
+    }
+  }
+
+  private func muteButton(size: CGFloat) -> some View {
+    let muted = (spotify.volume ?? 0) == 0
+    return Button { spotify.toggleMute() } label: {
+      Image(systemName: Self.speakerSymbol(volume: spotify.volume ?? 0, muted: muted))
+        .font(.system(size: size * 0.46, weight: .semibold))
+        .foregroundStyle(Color.white.opacity(muted ? 0.55 : 0.88))
+        .frame(width: size, height: size)
+        .contentShape(Rectangle().inset(by: -8))
+    }
+    .buttonStyle(PressableStyle())
+    .accessibilityLabel(muted ? tr("음소거 해제", "Unmute") : tr("음소거", "Mute"))
+  }
+
+  private func stepButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 14, weight: .bold))
+        .foregroundStyle(Color.white.opacity(0.88))
+        .frame(width: 32, height: 28)
+        .background(Capsule().fill(Color.white.opacity(0.12)))
+        .contentShape(Capsule().inset(by: -6))
+    }
+    .buttonStyle(PressableStyle())
+  }
+
+  static func speakerSymbol(volume: Int, muted: Bool) -> String {
+    guard !muted, volume > 0 else { return "speaker.slash.fill" }
+    return volume < 34 ? "speaker.wave.1.fill" : volume < 67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+  }
+}
+
+/// A thick bar you can drag or tap on the Edge. A short hold before moving, or Settings →
+/// "Horizontal drag presses", is needed for a finger drag (otherwise a sideways move scrolls
+/// the dashboard). A tap always sets the level.
+private struct SpotifyVolumeSlider: View {
+  let percent: Int
+  let onChange: (Int) -> Void
+  let onFlush: (Int) -> Void
+  @State private var dragging: Int?
+
+  var body: some View {
+    let shown = dragging ?? percent
+    GeometryReader { geo in
+      let fraction = SpotifyVolume.fraction(fromPercent: shown)
+      ZStack(alignment: .leading) {
+        Capsule().fill(Color.white.opacity(0.16))
+        Capsule()
+          .fill(SpotifyStyle.green)
+          .frame(width: max(14, geo.size.width * fraction))
+      }
+      .frame(height: 10)
+      .frame(maxHeight: .infinity)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in
+            let p = SpotifyVolume.percent(fromFraction: Double(value.location.x / max(geo.size.width, 1)))
+            dragging = p
+            onChange(p)
+          }
+          .onEnded { value in
+            let p = SpotifyVolume.percent(fromFraction: Double(value.location.x / max(geo.size.width, 1)))
+            dragging = nil
+            onFlush(p)
+          }
+      )
+    }
+    .frame(height: 28)
+    .animation(nil, value: shown)
   }
 }
 
