@@ -207,9 +207,20 @@ final class SpotifyController: ObservableObject {
   }
 
   func toggleMute() {
-    let change = SpotifyVolume.toggleMute(current: volume ?? 0, remembered: volumeBeforeMute)
+    setVolume(volumeAfterTogglingMute(current: volume ?? 0), flush: true)
+  }
+
+  /// Updates the unmute memory from the level currently shown (local or Web API) and
+  /// returns the volume to apply.
+  func volumeAfterTogglingMute(current: Int) -> Int {
+    let change = SpotifyVolume.toggleMute(current: current, remembered: volumeBeforeMute)
     volumeBeforeMute = change.remembered
-    setVolume(change.volume, flush: true)
+    return change.volume
+  }
+
+  /// Remembers a non-zero level so mute can restore it after a Web API volume change.
+  func noteVolume(_ percent: Int) {
+    if percent > 0 { volumeBeforeMute = SpotifyVolume.clamp(percent) }
   }
 
   private func sendVolume(_ value: Int) {

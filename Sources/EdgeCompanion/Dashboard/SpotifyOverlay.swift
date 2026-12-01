@@ -352,7 +352,7 @@ private struct VolumePane: View {
   }
 
   private func step(_ symbol: String, _ delta: Int, _ volume: Int) -> some View {
-    Button { web.setVolume(volume + delta) } label: {
+    Button { web.setVolume(volume + delta, flush: true) } label: {
       Label(delta < 0 ? "−10" : "+10", systemImage: symbol)
         .font(Theme.text(18, weight: .semibold))
         .foregroundStyle(Theme.textPrimary)

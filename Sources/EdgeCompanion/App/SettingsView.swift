@@ -549,7 +549,7 @@ private struct SpotifySection: View {
   var body: some View {
     Section("Spotify") {
       Text(tr("설정 없이도 Spotify 위젯은 이 Mac의 Spotify 앱에서 재생 중인 곡을 보여 줘요. 내 Spotify 앱을 연결하면 기기 전환과 볼륨, 보관함(플레이리스트, 앨범, 좋아요 표시한 곡, 최근 재생), 셔플과 반복을 쓸 수 있어요. 재생 제어에는 Spotify Premium이 필요해요.",
-              "Without setup, the Spotify widget shows what the Spotify app on this Mac is playing. Connect your own Spotify app to switch devices and volume, browse your library (playlists, albums, Liked Songs, recently played), and use shuffle and repeat. Controlling playback needs Spotify Premium."))
+              "Without setup, the Spotify widget shows what the Spotify app on this Mac is playing, including volume. Connect your own Spotify app to switch devices, control volume on the active Spotify Connect device, browse your library (playlists, albums, Liked Songs, recently played), and use shuffle and repeat. Controlling playback needs Spotify Premium."))
         .font(.caption).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
       LabeledContent(tr("상태", "Status")) { Text(status).foregroundStyle(statusColor) }

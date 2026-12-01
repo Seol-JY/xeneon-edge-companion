@@ -115,8 +115,8 @@ display mode, applies color presets and opens Settings.
 - Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
-- Spotify widget: works as is with the Spotify app on this Mac. For devices, library, shuffle and
-  repeat, open Settings → Dashboard → Spotify: create an app at developer.spotify.com/dashboard,
+- Spotify widget: works as is with the Spotify app on this Mac, including volume. For devices,
+  library, shuffle, repeat and volume on a Spotify Connect device, open Settings → Dashboard → Spotify: create an app at developer.spotify.com/dashboard,
   add the redirect URI shown there (`http://127.0.0.1:47823/callback`), tick Web API, add your
   account under User Management while the app is in development mode, paste its Client ID and
   click Connect Spotify. No client secret is needed (PKCE). Devices and Library buttons then show

@@ -240,17 +240,25 @@ final class SpotifyWebAPI: ObservableObject {
     }
   }
 
-  /// Sets the active device's volume; quick repeated taps send only the last value.
-  func setVolume(_ percent: Int) {
-    let value = min(max(percent, 0), 100)
+  /// Sets the active device's volume; a burst of slider updates sends only the last value.
+  /// `flush` sends at once (buttons, mute, end of a drag). If the request fails, `fallback`
+  /// runs (the widget uses it to set the local Spotify app's volume).
+  func setVolume(_ percent: Int, flush: Bool = false, fallback: (() -> Void)? = nil) {
+    let value = SpotifyVolume.clamp(percent)
     devices = devices.map { var d = $0; if d.isActive { d.volume = value }; return d }
     if playback?.device != nil { playback?.device?.volume = value }
     volumeWork?.cancel()
     let work = DispatchWorkItem { [weak self] in
-      self?.send("PUT", "https://api.spotify.com/v1/me/player/volume", query: ["volume_percent": "\(value)"], player: true) { _ in }
+      self?.send("PUT", "https://api.spotify.com/v1/me/player/volume", query: ["volume_percent": "\(value)"], player: true) { result in
+        if case .failure = result { fallback?() }
+      }
     }
     volumeWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    if flush {
+      work.perform()
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + SpotifyVolume.debounce, execute: work)
   }
 
   func toggleShuffle() {

@@ -450,29 +450,53 @@ private struct SpotifyProgress: View {
   }
 }
 
-/// Volume of the Spotify app. A touch-friendly slider on 2×1 and 2×2 (drag, or tap a point);
-/// − / + and mute on a compact 1×1 that cannot fit a bar. Hidden while Spotify is closed or
-/// Automation is denied. Mute is volume 0: Spotify has no mute property.
+/// Volume of the Spotify app, or of the active Spotify Connect device when the Web API
+/// is linked. A touch-friendly slider on 2×1 and 2×2 (drag, or tap a point); − / + and mute
+/// on a compact 1×1 that cannot fit a bar. Hidden while Spotify is closed (and no Web API
+/// device is available) or Automation is denied. Mute is volume 0: Spotify has no mute property.
 private struct SpotifyVolumeControl: View {
   enum Style { case bar, stepper }
   var style: Style
   @ObservedObject private var spotify = SpotifyController.shared
+  @ObservedObject private var web = SpotifyWebAPI.shared
 
   var body: some View {
-    if spotify.volumeAvailable {
+    if visible {
       Group {
         if style == .bar { bar } else { stepper }
       }
     }
   }
 
+  /// Prefer the Web API when connected, unless the active device cannot set volume and
+  /// the local app can.
+  private var useWeb: Bool {
+    guard web.isConnected else { return false }
+    if let device = activeDevice, !device.supportsVolume { return spotify.volumeAvailable == false }
+    return true
+  }
+
+  private var activeDevice: SpotifyDevice? {
+    web.playback?.device ?? web.devices.first(where: \.isActive)
+  }
+
+  private var visible: Bool {
+    if useWeb { return true }
+    return spotify.volumeAvailable
+  }
+
+  private var percent: Int {
+    if useWeb, let v = activeDevice?.volume { return v }
+    return spotify.volume ?? 0
+  }
+
   private var bar: some View {
     HStack(spacing: 10) {
       muteButton(size: 30)
-      SpotifyVolumeSlider(percent: spotify.volume ?? 0,
-                          onChange: { spotify.setVolume($0) },
-                          onFlush: { spotify.setVolume($0, flush: true) })
-      Text("\(spotify.volume ?? 0)")
+      SpotifyVolumeSlider(percent: percent,
+                          onChange: { apply($0, flush: false) },
+                          onFlush: { apply($0, flush: true) })
+      Text("\(percent)")
         .font(Theme.number(13, weight: .semibold))
         .monospacedDigit()
         .foregroundStyle(Color.white.opacity(0.7))
@@ -485,20 +509,32 @@ private struct SpotifyVolumeControl: View {
     HStack(spacing: 8) {
       muteButton(size: 28)
       Spacer(minLength: 0)
-      stepButton("minus") { spotify.stepVolume(-10) }
-      Text("\(spotify.volume ?? 0)")
+      stepButton("minus") { apply(percent - 10, flush: true) }
+      Text("\(percent)")
         .font(Theme.number(14, weight: .semibold))
         .monospacedDigit()
         .foregroundStyle(Color.white.opacity(0.8))
         .frame(width: 28, alignment: .center)
-      stepButton("plus") { spotify.stepVolume(10) }
+      stepButton("plus") { apply(percent + 10, flush: true) }
+    }
+  }
+
+  private func apply(_ percent: Int, flush: Bool) {
+    let value = SpotifyVolume.clamp(percent)
+    spotify.noteVolume(value)
+    if useWeb {
+      web.setVolume(value, flush: flush) {
+        if spotify.volumeAvailable { spotify.setVolume(value, flush: true) }
+      }
+    } else {
+      spotify.setVolume(value, flush: flush)
     }
   }
 
   private func muteButton(size: CGFloat) -> some View {
-    let muted = (spotify.volume ?? 0) == 0
-    return Button { spotify.toggleMute() } label: {
-      Image(systemName: Self.speakerSymbol(volume: spotify.volume ?? 0, muted: muted))
+    let muted = percent == 0
+    return Button { apply(spotify.volumeAfterTogglingMute(current: percent), flush: true) } label: {
+      Image(systemName: Self.speakerSymbol(volume: percent, muted: muted))
         .font(.system(size: size * 0.46, weight: .semibold))
         .foregroundStyle(Color.white.opacity(muted ? 0.55 : 0.88))
         .frame(width: size, height: size)
