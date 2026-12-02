@@ -5,6 +5,11 @@ public enum ClockStyle: String, Codable, CaseIterable, Sendable {
   case digital, analog, flip, binary
 }
 
+/// The dial of the analog style.
+public enum AnalogStyle: String, Codable, CaseIterable, Sendable {
+  case classic, minimal, railway, roman, pilot, diver, sunburst, rings
+}
+
 public enum ClockHours: String, Codable, CaseIterable, Sendable {
   case system, twelve, twentyFour
 
@@ -30,6 +35,7 @@ public struct ClockOptions: Codable, Equatable, Sendable {
   public static let zoneLimit = 4
 
   public var style: ClockStyle = .digital
+  public var analogStyle: AnalogStyle = .classic
   public var hours: ClockHours = .twentyFour
   public var showSeconds = true
   public var showDate = true
@@ -44,6 +50,7 @@ public struct ClockOptions: Codable, Equatable, Sendable {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     func v<T: Decodable>(_ key: CodingKeys, _ current: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? current }
     style = v(.style, style)
+    analogStyle = v(.analogStyle, analogStyle)
     hours = v(.hours, hours)
     showSeconds = v(.showSeconds, showSeconds)
     showDate = v(.showDate, showDate)

@@ -77,7 +77,7 @@ struct ClockContent: View {
     let spacing = min(24, h * 0.06)
     let grid = ClockItemGrid.Metrics(width: side, height: h - (options.showDate ? dateSize * 1.3 + spacing : 0), count: items.count)
     return HStack(spacing: gap) {
-      AnalogDial(time: time, showSeconds: options.showSeconds).frame(width: dial, height: dial)
+      AnalogDial(style: options.analogStyle, time: time, showSeconds: options.showSeconds).frame(width: dial, height: dial)
       VStack(alignment: .leading, spacing: spacing) {
         if options.showDate { dateLine(dateSize) }
         if grid.height > 0 { ClockItemGrid(items: items, metrics: grid) }
@@ -97,7 +97,7 @@ struct ClockContent: View {
     case .binary: BinaryFace(time: time, twelveHour: twelveHour, showSeconds: options.showSeconds, width: w, height: h)
     case .analog:
       let dial = min(w, h)
-      AnalogDial(time: time, showSeconds: options.showSeconds).frame(width: dial, height: dial)
+      AnalogDial(style: options.analogStyle, time: time, showSeconds: options.showSeconds).frame(width: dial, height: dial)
     }
   }
 
@@ -238,46 +238,6 @@ private struct BinaryFace: View {
         }
         .padding(.leading, i > 0 && i.isMultiple(of: 2) ? unit * 0.5 : 0)
       }
-    }
-  }
-}
-
-private struct AnalogDial: View {
-  let time: ClockTime
-  let showSeconds: Bool
-
-  var body: some View {
-    let ink = Color.white, primary = Theme.textPrimary, secondary = Theme.textSecondary, accent = Theme.heat
-    let time = time, showSeconds = showSeconds
-    Canvas { ctx, size in
-      let radius = min(size.width, size.height) / 2
-      let center = CGPoint(x: size.width / 2, y: size.height / 2)
-      func point(_ degrees: Double, _ distance: CGFloat) -> CGPoint {
-        let a = (degrees - 90) * .pi / 180
-        return CGPoint(x: center.x + CGFloat(cos(a)) * distance, y: center.y + CGFloat(sin(a)) * distance)
-      }
-      func line(_ degrees: Double, from: CGFloat, to: CGFloat, _ color: Color, _ width: CGFloat) {
-        var path = Path()
-        path.move(to: point(degrees, from * radius))
-        path.addLine(to: point(degrees, to * radius))
-        ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: max(1, width * radius), lineCap: .round))
-      }
-      ctx.fill(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-               with: .color(ink.opacity(0.05)))
-      for tick in 0 ..< 60 {
-        if tick.isMultiple(of: 5) { line(Double(tick) * 6, from: 0.86, to: 0.93, secondary, 0.022) }
-        else if radius >= 90 { line(Double(tick) * 6, from: 0.91, to: 0.93, ink.opacity(0.25), 0.008) }
-      }
-      let font = Theme.number(radius * 0.17, weight: .semibold)
-      for hour in 1 ... 12 where radius >= 90 || hour.isMultiple(of: 3) {
-        ctx.draw(Text(String(hour)).font(font).foregroundColor(secondary), at: point(Double(hour) * 30, radius * 0.73))
-      }
-      line(time.hourAngle, from: 0, to: 0.48, primary, 0.06)
-      line(time.minuteAngle, from: 0, to: 0.74, primary, 0.04)
-      if showSeconds { line(time.secondAngle, from: -0.14, to: 0.84, accent, 0.015) }
-      let hub = radius * 0.05
-      ctx.fill(Path(ellipseIn: CGRect(x: center.x - hub, y: center.y - hub, width: hub * 2, height: hub * 2)),
-               with: .color(showSeconds ? accent : primary))
     }
   }
 }

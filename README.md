@@ -29,7 +29,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - A clock widget in four styles (digital, analog, flip tiles and binary), 12- or 24-hour, with or
   without seconds and the date. It can add up to four world clocks, the week number, day of the
   year, time zone, current weather, sunrise and sunset, and the moon phase, as many as fit its
-  size. Set in Settings → Dashboard → Clock widget.
+  size. The analog style has eight dials: classic, minimal, railway, Roman, pilot, diver, sunburst
+  and rings. Set in Settings → Dashboard → Clock widget.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A web page widget showing any address you set, with logins kept between launches.

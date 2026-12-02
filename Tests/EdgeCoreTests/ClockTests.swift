@@ -81,16 +81,25 @@ import Testing
   }
 
   @Test func keepsOtherOptionsWhenOneIsUnknown() throws {
-    let json = #"{"style":"sundial","hours":"twelve","details":["moon","tides"],"zones":["Asia/Seoul","Mars/Olympus"]}"#
+    let json = #"{"style":"sundial","analogStyle":"cuckoo","hours":"twelve","details":["moon","tides"],"zones":["Asia/Seoul","Mars/Olympus"]}"#
     let options = try JSONDecoder().decode(ClockOptions.self, from: Data(json.utf8))
     #expect(options.style == .digital)
+    #expect(options.analogStyle == .classic)
     #expect(options.hours == .twelve)
     #expect(options.showSeconds)
     #expect(options.details == [.moon])
     #expect(options.zones == ["Asia/Seoul"])
     var all = ClockOptions()
     all.style = .flip
+    all.analogStyle = .railway
     all.details = []
     #expect(try JSONDecoder().decode(ClockOptions.self, from: JSONEncoder().encode(all)) == all)
+  }
+
+  @Test func keepsTheClassicDialForSettingsSavedBeforeTheOthers() throws {
+    let options = try JSONDecoder().decode(ClockOptions.self, from: Data(#"{"style":"analog","showSeconds":false}"#.utf8))
+    #expect(options.style == .analog)
+    #expect(options.analogStyle == .classic)
+    #expect(!options.showSeconds)
   }
 }
