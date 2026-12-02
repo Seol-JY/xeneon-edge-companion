@@ -17,6 +17,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case clock, cpu, gpu, memory, network, sensors, battery, launcher, system, aiUsage, timer, volume
   /// Keep-awake durations and a sleep button.
   case sleep
+  /// Current weather and forecast for a chosen place.
+  case weather
   /// Discord voice: on a call or not, and with a linked app, who is in it.
   case discord
   /// Indoor temperature read through a user-selected Apple Home shortcut.
@@ -168,6 +170,9 @@ struct AppSettings: Codable, Equatable {
   var homeTemperatureAutoRefresh = true
   var homeTemperatureShortcut = ""
   var homeTemperatureLabel = ""
+  /// Place shown by the weather widget, picked from a search in Settings.
+  var weatherPlace: WeatherPlace?
+  var weatherUnit: WeatherUnit = .system
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
   /// Show each Mac notification banner across the dashboard for a moment.
@@ -221,6 +226,8 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureAutoRefresh = v(.homeTemperatureAutoRefresh, homeTemperatureAutoRefresh)
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
+    weatherPlace = v(.weatherPlace, weatherPlace)
+    weatherUnit = v(.weatherUnit, weatherUnit)
     discordClientID = v(.discordClientID, discordClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
