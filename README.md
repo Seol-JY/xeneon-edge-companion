@@ -40,8 +40,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   blurs and shows it large for about two seconds.
 - Widgets in 1×1, 2×1, 1×2 and 2×2 sizes, several dashboard pages, widgets with their own pages,
   and a layout editor in Settings.
-- Eight dashboard themes (Midnight, Graphite, Aurora, Nebula, Synthwave, Forest, Ember and the light
-  Daylight), each with its own background, widget and terminal colors and card style.
+- 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
+  Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
+  terminal colors and card style.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -141,9 +142,21 @@ why the status line is used instead.
 
 Settings → Color → Dashboard theme changes the whole dashboard at once: background image or color,
 card color, transparency, border and corners, text, the color of every reading, figures and the
-terminal's colors. It applies immediately and doesn't need the Edge to be connected. Midnight is the
-default. Daylight also switches the web page widget and notifications to their light appearance; a
-program in the terminal that assumes a dark background needs its own light color scheme there.
+terminal's colors. Pick a family, then one of its ten themes. It applies immediately and doesn't need
+the Edge to be connected. Midnight (Essentials) is the default. Light themes also switch the web page
+widget and notifications to their light appearance; a program in the terminal that assumes a dark
+background needs its own light color scheme there.
+
+| Family | Themes (☀︎ = light) |
+|---|---|
+| Essentials | Midnight, Graphite, Daylight ☀︎, Slate, Navy, Onyx, Espresso, Burgundy, Porcelain ☀︎, Linen ☀︎ |
+| Nature | Aurora, Forest, Ember, Ocean, Glacier ☀︎, Canyon, Autumn, Meadow ☀︎, Lagoon, Lavender |
+| Sky | Dawn, Azure ☀︎, Overcast ☀︎, Golden Hour, Dusk, Moonlight, Starlight, Storm, Rain, Snowfall |
+| Space | Nebula, Galaxy, Eclipse, Lunar, Mars, Saturn, Orbit, Supernova, Solar, Deep Space |
+| Technology | Circuit, Blueprint, Oscilloscope, Amber Terminal, Data Center, Fiber, Silicon, Radar, Network, Binary |
+| Futuristic | Synthwave, Neon City, Hologram, Hyperspace, Reactor, Quantum, Lattice, Wireframe, Chrome, Plasma |
+| Materials | Marble ☀︎, Nero, Walnut, Birch ☀︎, Steel, Copper, Carbon Fiber, Velvet, Concrete, Malachite |
+| Abstract | Silk, Prism, Mosaic, Papercut ☀︎, Bauhaus, Ink Wash ☀︎, Bloom, Zen ☀︎, Origami, Halftone |
 
 ### Color
 
@@ -205,10 +218,10 @@ Tests/EdgeCoreTests     Unit tests (swift-testing)
 scripts/                Build, signing and test scripts
 ```
 
-Themes are defined in `Sources/EdgeCore/DashboardTheme.swift`; the tests check that their text and
-colors have enough contrast. Their background images (`Resources/Themes`) are drawn by
-`scripts/make-theme-backgrounds.swift`. Widgets take every color from `Theme`, so they follow the
-selected theme.
+The theme families are in `Sources/EdgeCore/ThemeCatalog.swift`. Most themes are a short recipe of key
+colors, from which `ThemeRecipe.swift` derives the rest; the tests check that text and colors have
+enough contrast, also over the images. The images (`Resources/Themes`) are drawn by the code in
+`scripts/theme-backgrounds`. Widgets take every color from `Theme`, so they follow the selected theme.
 
 ```sh
 scripts/test.sh                                   # unit tests

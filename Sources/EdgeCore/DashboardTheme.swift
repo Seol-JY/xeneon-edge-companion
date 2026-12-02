@@ -53,9 +53,25 @@ public struct ThemeColor: Hashable, Sendable {
 /// cards they sit on, their text and accent colours, the figures' typeface and the terminal.
 /// Sizes that affect the layout (padding, gaps) are the same in every theme.
 public struct DashboardTheme: Equatable, Sendable, Identifiable {
-  /// Stored in the settings; don't rename.
+  /// Stored in the settings and the names of the background images; don't rename. Listed in the
+  /// order they are shown, family by family.
   public enum ID: String, Codable, CaseIterable, Identifiable, Sendable {
-    case midnight, graphite, aurora, nebula, synthwave, forest, ember, daylight
+    // Essentials
+    case midnight, graphite, daylight, slate, navy, onyx, espresso, burgundy, porcelain, linen
+    // Nature
+    case aurora, forest, ember, ocean, glacier, canyon, autumn, meadow, lagoon, lavender
+    // Sky
+    case dawn, azure, overcast, goldenHour, dusk, moonlight, starlight, storm, rain, snowfall
+    // Space
+    case nebula, galaxy, eclipse, lunar, mars, saturn, orbit, supernova, solar, deepSpace
+    // Technology
+    case circuit, blueprint, oscilloscope, amberTerminal, dataCenter, fiber, silicon, radar, network, binary
+    // Futuristic
+    case synthwave, neonCity, hologram, hyperspace, reactor, quantum, lattice, wireframe, chrome, plasma
+    // Materials
+    case marble, nero, walnut, birch, steel, copper, carbonFiber, velvet, concrete, malachite
+    // Abstract
+    case silk, prism, mosaic, papercut, bauhaus, inkWash, bloom, zen, origami, halftone
     public var id: String { rawValue }
   }
 
@@ -142,24 +158,10 @@ public struct DashboardTheme: Equatable, Sendable, Identifiable {
   }
 }
 
-// MARK: - Built-in themes
+// MARK: - Themes with every colour picked by hand
+// The rest are in ThemeCatalog.swift.
 
 extension DashboardTheme {
-  public static let all: [DashboardTheme] = ID.allCases.map(theme)
-
-  public static func theme(_ id: ID) -> DashboardTheme {
-    switch id {
-    case .midnight: return midnight
-    case .graphite: return graphite
-    case .aurora: return aurora
-    case .nebula: return nebula
-    case .synthwave: return synthwave
-    case .forest: return forest
-    case .ember: return ember
-    case .daylight: return daylight
-    }
-  }
-
   /// The default, and the look from before themes.
   static let midnight = DashboardTheme(
     id: .midnight,

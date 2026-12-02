@@ -1,10 +1,30 @@
 import Foundation
+import ImageIO
 import Testing
 @testable import EdgeCore
+
+extension DashboardTheme: CustomTestStringConvertible {
+  public var testDescription: String { id.rawValue }
+}
 
 @Suite struct DashboardThemeTests {
   @Test func everyIDHasItsOwnTheme() {
     #expect(DashboardTheme.all.map(\.id) == DashboardTheme.ID.allCases)
+  }
+
+  @Test func familiesHaveTenThemesEach() {
+    for family in DashboardTheme.Family.allCases {
+      #expect(family.themes.count == 10, "\(family)")
+      for theme in family.themes { #expect(DashboardTheme.family(of: theme.id) == family) }
+    }
+    #expect(Set(DashboardTheme.all.map(\.id)).count == DashboardTheme.all.count)
+  }
+
+  /// Saved settings name themes by these values, so the ones that have shipped stay.
+  @Test func shippedIDsStillLoad() {
+    for name in ["midnight", "graphite", "aurora", "nebula", "synthwave", "forest", "ember", "daylight"] {
+      #expect(DashboardTheme.ID(rawValue: name).map { DashboardTheme.theme($0).id.rawValue } == name)
+    }
   }
 
   /// What is behind a card's content once the background shows through it.
@@ -56,12 +76,53 @@ import Testing
     #expect(abs(ThemeColor.white.contrast(with: .black) - 21) < 0.001)
   }
 
-  /// The images the themes name are the ones the repository ships.
-  @Test func imagesExist() {
-    let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-      .appendingPathComponent("../../Resources/Themes").standardizedFileURL
-    for image in DashboardTheme.all.compactMap(\.image) {
-      #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(image).jpg").path), "\(image).jpg")
+  @Test(arguments: [0xFFFFFF, 0x808080, 0xF09A63, 0x6FA8F5, 0x3F7D20, 0xD67CFF, 0x111111] as [UInt32])
+  func oklchRoundTrips(_ hex: UInt32) {
+    let color = ThemeColor(hex), back = OKLCH(color).color
+    #expect(abs(color.red - back.red) < 0.004 && abs(color.green - back.green) < 0.004 && abs(color.blue - back.blue) < 0.004)
+  }
+
+  @Test func oklchMatchesReferenceValues() {
+    let red = OKLCH(ThemeColor(0xFF0000))
+    #expect(abs(red.lightness - 0.628) < 0.001 && abs(red.chroma - 0.2577) < 0.001 && abs(red.hue - 29.23) < 0.1)
+  }
+
+  private static let imageFolder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("../../Resources/Themes").standardizedFileURL
+
+  /// The images the themes name are the ones the repository ships, and no others.
+  @Test func imagesMatchTheThemes() throws {
+    let shipped = try FileManager.default.contentsOfDirectory(atPath: Self.imageFolder.path).filter { $0.hasSuffix(".jpg") }
+    #expect(Set(shipped) == Set(DashboardTheme.all.compactMap(\.image).map { "\($0).jpg" }))
+  }
+
+  /// The picture itself can be brighter than the theme's gradient, so text is checked over it too, on
+  /// averages of 20 × 20 pixels: about a letter.
+  @Test(arguments: DashboardTheme.all.filter { $0.image != nil }) func textIsReadableOverTheImage(_ t: DashboardTheme) throws {
+    let url = Self.imageFolder.appendingPathComponent("\(try #require(t.image)).jpg")
+    let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    #expect(image.width == 2560 && image.height == 720)
+    let width = 128, height = 36
+    var pixels = [UInt8](repeating: 0, count: width * height * 4)
+    pixels.withUnsafeMutableBytes { buffer in
+      let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      context?.interpolationQuality = .high
+      context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
+    var primary = 21.0, secondary = 21.0, tertiary = 21.0, accent = 21.0
+    for i in stride(from: 0, to: pixels.count, by: 4) {
+      let pixel = ThemeColor(Double(pixels[i]) / 255, Double(pixels[i + 1]) / 255, Double(pixels[i + 2]) / 255)
+      let card = t.surface.opacity(t.cardOpacity).over(pixel)
+      primary = min(primary, t.textPrimary.over(card).contrast(with: card))
+      secondary = min(secondary, t.textSecondary.over(card).contrast(with: card))
+      tertiary = min(tertiary, t.textTertiary.over(card).contrast(with: card))
+      for color in t.accents.onCard { accent = min(accent, color.contrast(with: card)) }
+    }
+    #expect(primary >= 7)
+    #expect(secondary >= 4.5)
+    #expect(tertiary >= 3)
+    #expect(accent >= 2.5)
   }
 }
