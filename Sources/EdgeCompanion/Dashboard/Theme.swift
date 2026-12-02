@@ -1,34 +1,59 @@
+import EdgeCore
 import SwiftUI
 
-/// Visual tokens for the Edge dashboard. The panel is 1x, so strokes and type are sized in whole points.
+/// Visual tokens for the Edge dashboard, from the theme picked in Settings → Color. Reading one in
+/// a view's body is enough for the view to follow theme changes (see `ThemeStore`). The panel is
+/// 1x, so strokes and type are sized in whole points.
 enum Theme {
-  static let background = Color(red: 0.035, green: 0.039, blue: 0.051)
-  static let card = Color(red: 0.075, green: 0.083, blue: 0.102)
-  static let cardBorder = Color.white.opacity(0.06)
-  static let track = Color.white.opacity(0.08)
-  static let textPrimary = Color.white.opacity(0.93)
-  static let textSecondary = Color.white.opacity(0.55)
-  static let textTertiary = Color.white.opacity(0.45)
+  private static var palette: ThemePalette { ThemeStore.shared.palette }
 
-  static let cpu = Color(red: 0.20, green: 0.82, blue: 0.75)
-  static let cpuEfficiency = Color(red: 0.36, green: 0.70, blue: 0.95)
-  static let gpu = Color(red: 0.65, green: 0.55, blue: 0.98)
-  static let memory = Color(red: 0.96, green: 0.72, blue: 0.29)
-  static let netIn = Color(red: 0.38, green: 0.65, blue: 0.98)
-  static let netOut = Color(red: 0.98, green: 0.45, blue: 0.55)
-  static let disk = Color(red: 0.55, green: 0.85, blue: 0.45)
-  static let heat = Color(red: 0.99, green: 0.50, blue: 0.30)
-  static let battery = Color(red: 0.40, green: 0.87, blue: 0.50)
-  static let warning = Color(red: 0.99, green: 0.75, blue: 0.25)
-  static let critical = Color(red: 0.98, green: 0.35, blue: 0.35)
+  /// The colour behind the widgets; `ThemeBackground` draws the theme's full background.
+  static var background: Color { palette.background }
+  /// Card fill, see-through in themes with a background image.
+  static var card: Color { palette.card }
+  /// The card's colour made opaque, for anything drawn over other content.
+  static var surface: Color { palette.surface }
+  static var cardBorder: Color { palette.cardBorder }
+  /// White on dark themes, near black on light ones. Use `ink.opacity(…)`, not white, for tiles,
+  /// buttons and placeholders.
+  static var ink: Color { palette.ink }
+  /// The opposite of `ink`, for dimming what is behind text.
+  static var scrim: Color { isLight ? .white : .black }
+  static var track: Color { palette.track }
+  static var textPrimary: Color { palette.textPrimary }
+  static var textSecondary: Color { palette.textSecondary }
+  static var textTertiary: Color { palette.textTertiary }
+  /// Text on a button filled with an accent or `textPrimary`.
+  static var onAccent: Color { palette.onAccent }
 
-  static let cornerRadius: CGFloat = 18
+  static var cpu: Color { palette.cpu }
+  static var cpuBright: Color { palette.cpuBright }
+  static var cpuEfficiency: Color { palette.cpuEfficiency }
+  static var gpu: Color { palette.gpu }
+  static var memory: Color { palette.memory }
+  static var netIn: Color { palette.netIn }
+  static var netOut: Color { palette.netOut }
+  static var disk: Color { palette.disk }
+  static var heat: Color { palette.heat }
+  static var battery: Color { palette.battery }
+  static var warning: Color { palette.warning }
+  static var critical: Color { palette.critical }
+  static var sleep: Color { palette.sleep }
+  static var claude: Color { palette.claude }
+  static var codex: Color { palette.codex }
+  static var grok: Color { palette.grok }
+
+  static var isLight: Bool { palette.theme.isLight }
+  static var colorScheme: ColorScheme { isLight ? .light : .dark }
+  static var cornerRadius: CGFloat { palette.theme.cornerRadius }
+
+  // The layout doesn't change with the theme.
   static let gap: CGFloat = 12
   static let padding: CGFloat = 14
 
   /// Figures with fixed-width digits so changing values don't shift the layout.
   static func number(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-    .system(size: size, weight: weight, design: .rounded).monospacedDigit()
+    .system(size: size, weight: weight, design: palette.theme.numberStyle == .rounded ? .rounded : .default).monospacedDigit()
   }
 
   /// Labels and other text, in the bundled Pretendard (Resources/Fonts) for Latin and Hangul alike.
@@ -139,16 +164,19 @@ struct Sparkline: View {
   var topLabel: String?
 
   var body: some View {
+    // Read here rather than in the canvas, so a theme change redraws it.
+    let ink = Theme.ink
+    let labelFont = Theme.number(10.5, weight: .medium)
     Canvas { ctx, size in
       for g in guides {
         let y = size.height - CGFloat(g) * (size.height - 2) - 1
         var line = Path()
         line.move(to: CGPoint(x: 0, y: y))
         line.addLine(to: CGPoint(x: size.width, y: y))
-        ctx.stroke(line, with: .color(.white.opacity(0.08)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+        ctx.stroke(line, with: .color(ink.opacity(0.08)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
       }
       if let topLabel {
-        ctx.draw(Text(topLabel).font(Theme.number(10.5, weight: .medium)).foregroundColor(.white.opacity(0.35)),
+        ctx.draw(Text(topLabel).font(labelFont).foregroundColor(ink.opacity(0.35)),
                  at: CGPoint(x: size.width - 2, y: 2), anchor: .topTrailing)
       }
       guard values.count > 1 else { return }

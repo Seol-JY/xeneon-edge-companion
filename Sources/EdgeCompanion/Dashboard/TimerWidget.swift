@@ -141,17 +141,17 @@ struct TimerWidget: View {
     } label: {
       Label(running ? tr("일시정지", "Pause") : tr("시작", "Start"), systemImage: running ? "pause.fill" : "play.fill")
         .font(Theme.text(16, weight: .semibold))
-        .foregroundStyle(running ? Theme.textPrimary : Theme.background)
+        .foregroundStyle(running ? Theme.textPrimary : Theme.onAccent)
         .padding(.horizontal, 20)
         .frame(height: height)
-        .background(Capsule().fill(running ? Color.white.opacity(0.1) : accent))
+        .background(Capsule().fill(running ? Theme.ink.opacity(0.1) : accent))
         .contentShape(Capsule())
     }
     .buttonStyle(PressableStyle())
   }
 
 
-  /// The time's colour carries the state: white while running, grey when idle or paused, red when done.
+  /// The time's colour carries the state: bright while running, grey when idle or paused, red when done.
   private var timeColor: Color {
     switch timer.phase {
     case .running: return Theme.textPrimary

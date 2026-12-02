@@ -28,7 +28,7 @@ enum AIService {
   case claude, codex
 
   var name: String { self == .claude ? "Claude Code" : "Codex" }
-  var tint: Color { self == .claude ? Color(red: 0.87, green: 0.50, blue: 0.36) : Color(red: 0.55, green: 0.74, blue: 0.99) }
+  var tint: Color { self == .claude ? Theme.claude : Theme.codex }
   var fallbackSymbol: String { self == .claude ? "sparkle" : "chevron.left.forwardslash.chevron.right" }
 
   /// Taken at run time from the apps installed on this Mac, so no logo files ship with this project.

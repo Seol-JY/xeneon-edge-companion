@@ -111,7 +111,7 @@ struct LauncherWidget: View {
       }
       .frame(maxWidth: .infinity)
       .frame(height: layout.tileHeight)
-      .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.04)))
+      .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink.opacity(0.04)))
       .contentShape(Rectangle())
     }
     .buttonStyle(PressableStyle())
