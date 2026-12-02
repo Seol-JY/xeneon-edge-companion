@@ -4,5 +4,7 @@
 <dict>
   <!-- The hardened runtime blocks Apple Events without this; used only to talk to Apple Music. -->
   <key>com.apple.security.automation.apple-events</key><true/>
+  <!-- Likewise for Calendar events; used only by the calendar widget. -->
+  <key>com.apple.security.personal-information.calendars</key><true/>
 </dict>
 </plist>
