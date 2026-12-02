@@ -74,8 +74,8 @@ struct MediaWidget: View {
   var body: some View {
     let item = store.settings.mediaItems[slotID.uuidString]
     if let item, FileManager.default.fileExists(atPath: MediaLibrary.url(for: item).path) {
-      MediaPlayerView(url: MediaLibrary.url(for: item), fill: item.fill)
-        .background(Theme.card)
+      MediaPlayerView(url: MediaLibrary.url(for: item), fill: item.fill, cornerRadius: Theme.cornerRadius)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
         .overlay(
           RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
             .strokeBorder(Theme.cardBorder, lineWidth: 1)
@@ -97,10 +97,12 @@ struct MediaWidget: View {
 private struct MediaPlayerView: NSViewRepresentable {
   let url: URL
   let fill: Bool
+  let cornerRadius: CGFloat
 
   func makeNSView(context: Context) -> MediaPlayerNSView { MediaPlayerNSView() }
 
   func updateNSView(_ view: MediaPlayerNSView, context: Context) {
+    view.layer?.cornerRadius = cornerRadius
     view.show(url, fill: fill)
   }
 
@@ -126,7 +128,6 @@ final class MediaPlayerNSView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
-    layer?.cornerRadius = Theme.cornerRadius
     layer?.cornerCurve = .continuous
     layer?.masksToBounds = true
     imageLayer.contentsGravity = .resizeAspectFill

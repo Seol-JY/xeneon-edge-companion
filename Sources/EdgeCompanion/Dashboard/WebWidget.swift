@@ -142,7 +142,7 @@ struct WebWidget: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
       } else {
-        WebViewHost(webView: web.webView)
+        WebViewHost(webView: web.webView, cornerRadius: Theme.cornerRadius)
           .background(Theme.card)
           .clipShape(shape)
           .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
@@ -184,7 +184,7 @@ struct WebWidget: View {
           .font(Theme.text(14, weight: .semibold))
           .padding(.horizontal, 16)
           .frame(height: 36)
-          .background(Capsule().fill(Color.white.opacity(0.12)))
+          .background(Capsule().fill(Theme.ink.opacity(0.12)))
           .contentShape(Capsule())
       }
       .buttonStyle(PressableStyle())
@@ -192,7 +192,7 @@ struct WebWidget: View {
     .foregroundStyle(Theme.textSecondary)
     .padding(20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Theme.card)
+    .background(Theme.surface)
   }
 }
 
@@ -200,12 +200,13 @@ struct WebWidget: View {
 /// the page down.
 private struct WebViewHost: NSViewRepresentable {
   let webView: WKWebView
+  let cornerRadius: CGFloat
 
   func makeNSView(context: Context) -> NSView {
     let container = NSView()
     // Round the corners in AppKit: the web view is a native view SwiftUI's clip may not reach.
     container.wantsLayer = true
-    container.layer?.cornerRadius = Theme.cornerRadius
+    container.layer?.cornerRadius = cornerRadius
     container.layer?.cornerCurve = .continuous
     container.layer?.masksToBounds = true
     attach(to: container)
@@ -213,6 +214,7 @@ private struct WebViewHost: NSViewRepresentable {
   }
 
   func updateNSView(_ container: NSView, context: Context) {
+    container.layer?.cornerRadius = cornerRadius
     if webView.superview !== container { attach(to: container) }
   }
 

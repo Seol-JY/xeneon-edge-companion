@@ -40,6 +40,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   blurs and shows it large for about two seconds.
 - Widgets in 1×1, 2×1, 1×2 and 2×2 sizes, several dashboard pages, widgets with their own pages,
   and a layout editor in Settings.
+- Eight dashboard themes (Midnight, Graphite, Aurora, Nebula, Synthwave, Forest, Ember and the light
+  Daylight), each with its own background, widget and terminal colors and card style.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -135,9 +137,17 @@ tokens.
 Anthropic's terms don't allow using a Claude subscription's OAuth token in other apps, which is
 why the status line is used instead.
 
+### Themes
+
+Settings → Color → Dashboard theme changes the whole dashboard at once: background image or color,
+card color, transparency, border and corners, text, the color of every reading, figures and the
+terminal's colors. It applies immediately and doesn't need the Edge to be connected. Midnight is the
+default. Daylight also switches the web page widget and notifications to their light appearance; a
+program in the terminal that assumes a dark background needs its own light color scheme there.
+
 ### Color
 
-Settings → Color writes the panel's RGB gains (VCP 0x16, 0x18 and 0x1A, under the User 1 preset
+Settings → Color also writes the panel's RGB gains (VCP 0x16, 0x18 and 0x1A, under the User 1 preset
 set with 0x14). No other VCP codes are written, including input select, power and factory reset,
 which could turn off a panel that has no buttons. Brightness is left to tools such as
 MonitorControl.
@@ -194,6 +204,11 @@ Sources/EdgeCompanion   The app: display, color, touch, pointer guard, dashboard
 Tests/EdgeCoreTests     Unit tests (swift-testing)
 scripts/                Build, signing and test scripts
 ```
+
+Themes are defined in `Sources/EdgeCore/DashboardTheme.swift`; the tests check that their text and
+colors have enough contrast. Their background images (`Resources/Themes`) are drawn by
+`scripts/make-theme-backgrounds.swift`. Widgets take every color from `Theme`, so they follow the
+selected theme.
 
 ```sh
 scripts/test.sh                                   # unit tests

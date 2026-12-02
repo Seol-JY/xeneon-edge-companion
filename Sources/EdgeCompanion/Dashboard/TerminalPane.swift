@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftTerm
 import SwiftUI
 
@@ -23,14 +24,13 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
   let view: EdgeTerminalView
   private var fontSize: CGFloat = 14
   private var useTmux = true
+  private var theme: DashboardTheme?
 
   override init() {
     view = EdgeTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
     super.init()
     view.processDelegate = self
-    view.nativeBackgroundColor = NSColor(red: 0.075, green: 0.083, blue: 0.102, alpha: 1)
-    view.nativeForegroundColor = NSColor(white: 0.9, alpha: 1)
-    view.caretColor = NSColor(red: 0.20, green: 0.82, blue: 0.75, alpha: 1)
+    apply(.theme(SettingsStore.shared.settings.theme))
     view.optionAsMetaKey = true
     view.font = Self.terminalFont(size: fontSize)
   }
@@ -48,6 +48,23 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
       view.font = Self.terminalFont(size: fontSize)
     }
     self.useTmux = useTmux
+  }
+
+  /// Colours from the dashboard theme, on the card's opaque colour so text stays sharp and
+  /// readable over a background image.
+  func apply(_ theme: DashboardTheme) {
+    guard theme != self.theme else { return }
+    self.theme = theme
+    view.nativeBackgroundColor = NSColor(theme.surface)
+    view.nativeForegroundColor = NSColor(theme.terminalForeground)
+    view.caretColor = NSColor(theme.accents.cpu)
+    view.selectedTextBackgroundColor = NSColor(theme.terminalSelection)
+    view.installColors(theme.ansiColors?.map(Self.ansi) ?? SwiftTerm.Color.terminalAppColors)
+  }
+
+  private static func ansi(_ c: ThemeColor) -> SwiftTerm.Color {
+    func component(_ v: Double) -> UInt16 { UInt16((min(max(v, 0), 1) * 65535).rounded()) }
+    return SwiftTerm.Color(red: component(c.red), green: component(c.green), blue: component(c.blue))
   }
 
   func startIfNeeded() {
@@ -186,7 +203,7 @@ struct TerminalCard: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
     }
-    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.card))
+    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.surface))
     .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 1))
     .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
   }

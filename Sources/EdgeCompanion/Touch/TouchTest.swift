@@ -182,8 +182,8 @@ struct TouchTestView: View {
           }
         }
         if let c = model.current {
-          ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 28, y: c.y - 28, width: 56, height: 56)), with: .color(.white), lineWidth: 2)
-          ctx.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(.white))
+          ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 28, y: c.y - 28, width: 56, height: 56)), with: .color(Theme.ink), lineWidth: 2)
+          ctx.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(Theme.ink))
         }
       }
 
@@ -216,7 +216,7 @@ struct TouchTestView: View {
       .padding(24)
     }
     .background(Theme.background)
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(Theme.colorScheme)
   }
 
   private var positionText: String {
@@ -234,7 +234,7 @@ struct TouchTestView: View {
       grid.move(to: CGPoint(x: 0, y: y))
       grid.addLine(to: CGPoint(x: size.width, y: y))
     }
-    ctx.stroke(grid, with: .color(.white.opacity(0.06)), lineWidth: 1)
+    ctx.stroke(grid, with: .color(Theme.ink.opacity(0.06)), lineWidth: 1)
   }
 
   /// Targets near the corners and centre: touch them to check the mapping at the extremes.
@@ -246,13 +246,13 @@ struct TouchTestView: View {
       CGPoint(x: size.width / 2, y: size.height / 2),
     ]
     for p in points {
-      ctx.stroke(Path(ellipseIn: CGRect(x: p.x - 18, y: p.y - 18, width: 36, height: 36)), with: .color(.white.opacity(0.25)), lineWidth: 1.5)
+      ctx.stroke(Path(ellipseIn: CGRect(x: p.x - 18, y: p.y - 18, width: 36, height: 36)), with: .color(Theme.ink.opacity(0.25)), lineWidth: 1.5)
       var cross = Path()
       cross.move(to: CGPoint(x: p.x - 8, y: p.y))
       cross.addLine(to: CGPoint(x: p.x + 8, y: p.y))
       cross.move(to: CGPoint(x: p.x, y: p.y - 8))
       cross.addLine(to: CGPoint(x: p.x, y: p.y + 8))
-      ctx.stroke(cross, with: .color(.white.opacity(0.35)), lineWidth: 1.5)
+      ctx.stroke(cross, with: .color(Theme.ink.opacity(0.35)), lineWidth: 1.5)
     }
   }
 }
@@ -266,6 +266,6 @@ private struct TestButtonStyle: ButtonStyle {
       .foregroundStyle(tint)
       .padding(.horizontal, 22)
       .frame(height: 48)
-      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(configuration.isPressed ? 0.14 : 0.07)))
+      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.ink.opacity(configuration.isPressed ? 0.14 : 0.07)))
   }
 }
