@@ -45,6 +45,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>ATSApplicationFontsPath</key><string>Fonts</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Shows what Apple Music is playing on the Edge, with its artwork and playback controls.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your upcoming events on the Edge. Events are only read, never changed.</string>
   <key>NSHumanReadableCopyright</key><string>Unofficial companion app for the Corsair XENEON EDGE. MIT License.</string>
 </dict>
 </plist>

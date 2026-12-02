@@ -304,6 +304,7 @@ private struct DashboardTab: View {
       UsageSection()
       WebPageSection(store: store)
       DiscordSection(store: store)
+      CalendarSection(store: store)
       Section(tr("알림", "Notifications")) {
         Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
         Text(tr("알림 배너가 뜨면 이를 인식해 표시해요. Mac의 설정에 따라 실제로 Mac에 배너가 뜨는 경우에만 연동돼요.",
@@ -365,6 +366,7 @@ extension WidgetKind {
     case .sleep: return tr("잠자기", "Sleep")
     case .discord: return "Discord"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
+    case .calendar: return tr("캘린더", "Calendar")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")
     case .spacer: return tr("빈 공간", "Empty space")
