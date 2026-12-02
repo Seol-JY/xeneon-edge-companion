@@ -28,6 +28,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
+- A stocks widget: price, change and the day's line for up to 24 stocks, indices, currencies or
+  cryptocurrencies, set as Yahoo Finance symbols in Settings → Dashboard → Stocks widget. A few
+  symbols show as large tiles, more as a list, and more than fit on further pages. No account or
+  key is needed; prices may be delayed.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
@@ -156,6 +160,10 @@ MonitorControl.
   Their contents stay on this Mac.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
+- The stocks widget sends the symbols you set to Yahoo Finance's public chart endpoint, without an
+  account or cookies: every minute while a market is open and every 15 minutes otherwise, only while the
+  widget is on screen, plus once when you apply new symbols in Settings. The endpoint is
+  undocumented and could change.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

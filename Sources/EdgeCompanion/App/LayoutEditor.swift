@@ -262,6 +262,7 @@ extension WidgetKind {
     case .volume: return "speaker.wave.2.fill"
     case .sleep: return "moon.fill"
     case .discord: return "headphones"
+    case .stocks: return "chart.line.uptrend.xyaxis"
     case .homeTemperature: return "thermometer.medium"
     case .web: return "globe"
     case .media: return "photo.on.rectangle.angled"
