@@ -301,7 +301,9 @@ private struct DashboardTab: View {
       Section(tr("위젯 배치", "Widget layout")) {
         LayoutEditor(store: store)
       }
+      ClockSection(store: store)
       UsageSection()
+      WeatherSection()
       WebPageSection(store: store)
       DiscordSection(store: store)
       Section(tr("알림", "Notifications")) {
@@ -363,6 +365,7 @@ extension WidgetKind {
     case .timer: return tr("타이머", "Timer")
     case .volume: return tr("볼륨", "Volume")
     case .sleep: return tr("잠자기", "Sleep")
+    case .weather: return tr("날씨", "Weather")
     case .discord: return "Discord"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
     case .web: return tr("웹페이지", "Web page")

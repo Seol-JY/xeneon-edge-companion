@@ -17,6 +17,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case clock, cpu, gpu, memory, network, sensors, battery, launcher, system, aiUsage, timer, volume
   /// Keep-awake durations and a sleep button.
   case sleep
+  /// Current weather and forecast for a chosen place.
+  case weather
   /// Discord voice: on a call or not, and with a linked app, who is in it.
   case discord
   /// Indoor temperature read through a user-selected Apple Home shortcut.
@@ -161,6 +163,8 @@ struct AppSettings: Codable, Equatable {
     LauncherItem(title: "Activity Monitor", target: "com.apple.ActivityMonitor"),
     LauncherItem(title: "System Settings", target: "com.apple.systempreferences"),
   ]
+  /// The clock widget's face and what it shows beside the time.
+  var clock = ClockOptions()
   /// Page shown by the web widget; a bare host gets https://.
   var webURL = ""
   var webZoom = 1.0
@@ -168,6 +172,9 @@ struct AppSettings: Codable, Equatable {
   var homeTemperatureAutoRefresh = true
   var homeTemperatureShortcut = ""
   var homeTemperatureLabel = ""
+  /// Place shown by the weather widget, picked from a search in Settings.
+  var weatherPlace: WeatherPlace?
+  var weatherUnit: WeatherUnit = .system
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
   /// Show each Mac notification banner across the dashboard for a moment.
@@ -216,11 +223,14 @@ struct AppSettings: Codable, Equatable {
       pages = Self.migratedPages(from: legacy)
     }
     launcherItems = v(.launcherItems, launcherItems)
+    clock = v(.clock, clock)
     webURL = v(.webURL, webURL)
     webZoom = v(.webZoom, webZoom)
     homeTemperatureAutoRefresh = v(.homeTemperatureAutoRefresh, homeTemperatureAutoRefresh)
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
+    weatherPlace = v(.weatherPlace, weatherPlace)
+    weatherUnit = v(.weatherUnit, weatherUnit)
     discordClientID = v(.discordClientID, discordClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
