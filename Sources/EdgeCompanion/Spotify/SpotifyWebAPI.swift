@@ -51,6 +51,9 @@ final class SpotifyWebAPI: ObservableObject {
   var clientID: String { SettingsStore.shared.settings.spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   private var token: SpotifyToken?
+  private var userName = ""
+  /// The saved login is still being read. A new sign-in or a disconnect meanwhile clears this and wins.
+  private var restoring = true
   private var refreshing = false
   private var tokenWaiters: [(Result<String, SpotifyAPIError>) -> Void] = []
   private var blockedUntil = Date.distantPast
@@ -62,10 +65,19 @@ final class SpotifyWebAPI: ObservableObject {
   private var trackObserver: Any?
 
   private init() {
-    if let saved = SpotifyKeychain.loadToken(), !saved.refresh.isEmpty {
-      token = saved
-      connection = .connected(user: SpotifyKeychain.get("user") ?? "")
-    }
+    SpotifyKeychain.load { [weak self] token, user in self?.restore(token, user: user) }
+  }
+
+  private func restore(_ saved: SpotifyToken?, user: String) {
+    guard restoring else { return }
+    restoring = false
+    guard let saved, !saved.refresh.isEmpty else { return }
+    token = saved
+    userName = user
+    // A sign-in under way goes on; cancelling it falls back to this login.
+    guard connection != .waitingForBrowser else { return }
+    connection = .connected(user: user)
+    if users > 0 { startPolling() }
   }
 
   // MARK: Connect
@@ -111,12 +123,16 @@ final class SpotifyWebAPI: ObservableObject {
     server?.stop()
     server = nil
     authTimeout?.cancel()
-    if connection == .waitingForBrowser { connection = token == nil ? .off : .connected(user: SpotifyKeychain.get("user") ?? "") }
+    guard connection == .waitingForBrowser else { return }
+    connection = token == nil ? .off : .connected(user: userName)
+    if users > 0 { startPolling() }
   }
 
   func disconnect() {
     cancelConnect()
+    restoring = false
     token = nil
+    userName = ""
     SpotifyKeychain.set(nil, for: "token")
     SpotifyKeychain.set(nil, for: "user")
     connection = .off
@@ -144,7 +160,9 @@ final class SpotifyWebAPI: ObservableObject {
         }
         do {
           let token = try SpotifyToken.parse(data)
+          self.restoring = false
           self.token = token
+          self.userName = ""
           SpotifyKeychain.saveToken(token)
           self.connection = .connected(user: "")
           Log.info(.dashboard, "spotify: web api connected")
@@ -164,6 +182,7 @@ final class SpotifyWebAPI: ObservableObject {
       guard let self, case let .success(data) = result, let data,
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
       let name = json["display_name"] as? String ?? json["id"] as? String ?? ""
+      self.userName = name
       SpotifyKeychain.set(name, for: "user")
       if self.isConnected { self.connection = .connected(user: name) }
     }
@@ -455,11 +474,23 @@ extension SpotifyAPIError {
   }
 }
 
-/// Spotify tokens in the login keychain.
+/// Spotify tokens in the login keychain. macOS may hold a call until a password prompt is answered,
+/// typically the first read after an update, so every call runs on one background queue, in order.
 enum SpotifyKeychain {
   private static let service = "pro.seol.EdgeCompanion.spotify"
+  private static let queue = DispatchQueue(label: "pro.seol.EdgeCompanion.spotify.keychain", qos: .userInitiated)
 
-  static func get(_ account: String) -> String? {
+  /// Reads the saved login; `completion` runs on the main thread. The token is handed over only once
+  /// both reads are through, so a refreshed one is never left unsaved behind a second prompt.
+  static func load(completion: @escaping (SpotifyToken?, String) -> Void) {
+    queue.async {
+      let token = get("token").flatMap { try? JSONDecoder().decode(SpotifyToken.self, from: Data($0.utf8)) }
+      let user = token == nil ? nil : get("user")
+      DispatchQueue.main.async { completion(token, user ?? "") }
+    }
+  }
+
+  private static func get(_ account: String) -> String? {
     let query: [CFString: Any] = [
       kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account,
       kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne,
@@ -470,16 +501,16 @@ enum SpotifyKeychain {
   }
 
   static func set(_ value: String?, for account: String) {
+    queue.async { write(value, for: account) }
+  }
+
+  private static func write(_ value: String?, for account: String) {
     let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
     SecItemDelete(query as CFDictionary)
     guard let value, !value.isEmpty else { return }
     var add = query
     add[kSecValueData] = Data(value.utf8)
     SecItemAdd(add as CFDictionary, nil)
-  }
-
-  static func loadToken() -> SpotifyToken? {
-    get("token").flatMap { try? JSONDecoder().decode(SpotifyToken.self, from: Data($0.utf8)) }
   }
 
   static func saveToken(_ token: SpotifyToken) {
