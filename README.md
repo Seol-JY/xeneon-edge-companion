@@ -30,7 +30,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
-  endless loop, muted and paused while the Edge is off. Tap to pause or resume.
+  endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
+  folder from Apple Photos, iCloud photos and shared albums included, as a slideshow; tap for the
+  next photo.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
 - A Discord widget: shows when you're on a call with no setup.
@@ -91,6 +93,7 @@ Permissions requested on first launch:
 | Input Monitoring | Reading the touch controller |
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
+| Photos | Media widgets showing a Photos album. Asked the first time you click "Photos album…" |
 
 ## Usage
 
@@ -108,6 +111,11 @@ display mode, applies color presets and opens Settings.
 - Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
+  "Photos album…" picks an album, a folder (all the albums in it) or a shared album instead, with
+  how often the photo changes and shuffle. It shows still photos only, and picks up changes to the
+  album after about five minutes, when the photo next changes. macOS gives apps only the system photo library: to use another
+  `.photoslibrary`, open it in Photos and choose Settings → General → Use as System Photo Library.
+  For iCloud photos, turn on iCloud Photos (and Shared Albums) in Photos → Settings → iCloud.
 - Discord widget: works as is. To see members, open Settings → Dashboard → Discord → How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
@@ -160,6 +168,9 @@ MonitorControl.
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
 - Settings are stored in user defaults and logs in `~/Library/Logs/EdgeCompanion`.
+- Photos albums are read through Apple's PhotoKit only for widgets you give an album, and nothing
+  in the library is changed. macOS downloads photos that are only in iCloud as they come up. Only
+  the album's identifier and name are saved.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
 - Some features use private macOS APIs (DDC through `IOAVService`, hiding the cursor from the

@@ -8,6 +8,8 @@ struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
   @State private var selected: UUID?
+  /// The media widget whose album is being picked.
+  @State private var albumSlot: WidgetSlot?
 
   private var pages: [DashboardPage] { store.settings.pages }
   private var page: DashboardPage? { pages.indices.contains(pageIndex) ? pages[pageIndex] : nil }
@@ -48,6 +50,7 @@ struct LayoutEditor: View {
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
     // Removing a media widget frees its copied file.
     .onChange(of: pages) { _, _ in MediaLibrary.prune() }
+    .sheet(item: $albumSlot) { PhotoAlbumPicker(slotID: $0.id) }
   }
 
   // MARK: Preview
@@ -118,23 +121,59 @@ struct LayoutEditor: View {
   private func mediaControls(_ slot: WidgetSlot) -> some View {
     let key = slot.id.uuidString
     let item = store.settings.mediaItems[key]
-    return HStack(spacing: 10) {
-      Image(systemName: "photo").foregroundStyle(.secondary)
-      Text(item?.originalName ?? tr("파일 없음", "No file")).lineLimit(1).truncationMode(.middle)
-      Button(tr("파일 선택…", "Choose file…")) { MediaLibrary.choose(for: slot.id) }
-      if item != nil {
-        Picker(tr("맞춤", "Fit"), selection: Binding(
-          get: { store.settings.mediaItems[key]?.fill ?? true },
-          set: { store.settings.mediaItems[key]?.fill = $0 })) {
-          Text(tr("채우기", "Fill")).tag(true)
-          Text(tr("맞추기", "Fit")).tag(false)
+    let album = store.settings.photoAlbums[key]
+    return VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 10) {
+        Image(systemName: album == nil ? "photo" : "photo.stack").foregroundStyle(.secondary)
+        Text(album?.title ?? item?.originalName ?? tr("파일 없음", "No file")).lineLimit(1).truncationMode(.middle)
+        Button(tr("파일 선택…", "Choose file…")) { MediaLibrary.choose(for: slot.id) }.fixedSize()
+        Button(tr("사진 앨범…", "Photos album…")) { albumSlot = slot }.fixedSize()
+        if item != nil || album != nil {
+          Picker(tr("맞춤", "Fit"), selection: Binding(
+            get: { store.settings.photoAlbums[key]?.fill ?? store.settings.mediaItems[key]?.fill ?? true },
+            set: {
+              store.settings.photoAlbums[key]?.fill = $0
+              store.settings.mediaItems[key]?.fill = $0
+            })) {
+            Text(tr("채우기", "Fill")).tag(true)
+            Text(tr("맞추기", "Fit")).tag(false)
+          }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+          .frame(width: 140)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(width: 140)
+        Spacer()
       }
+      if let album { slideshowControls(key, album) }
+    }
+  }
+
+  private func slideshowControls(_ key: String, _ album: PhotoAlbumItem) -> some View {
+    HStack(spacing: 10) {
+      // The label is drawn separately: a grouped Form spreads a control's own label across the row.
+      Text(tr("사진 전환", "Change every"))
+      Picker(tr("사진 전환", "Change every"), selection: Binding(
+        get: { album.interval },
+        set: { store.settings.photoAlbums[key]?.interval = $0 })) {
+        ForEach(PhotoAlbumItem.intervals, id: \.self) { Text(Self.intervalTitle($0)).tag($0) }
+      }
+      .labelsHidden()
+      .fixedSize()
+      Toggle(tr("무작위 순서", "Shuffle"), isOn: Binding(
+        get: { album.shuffle },
+        set: { store.settings.photoAlbums[key]?.shuffle = $0 }))
+        .toggleStyle(.checkbox)
+        .fixedSize()
       Spacer()
     }
+  }
+
+  private static func intervalTitle(_ seconds: Double) -> String {
+    let s = Int(seconds)
+    if s < 60 { return tr("\(s)초", "\(s) seconds") }
+    if s == 60 { return tr("1분", "1 minute") }
+    if s < 3600 { return tr("\(s / 60)분", "\(s / 60) minutes") }
+    return tr("1시간", "1 hour")
   }
 
   private func sizeControls(_ slot: WidgetSlot) -> some View {

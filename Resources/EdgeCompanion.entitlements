@@ -4,5 +4,7 @@
 <dict>
   <!-- The hardened runtime blocks Apple Events without this; used only to talk to Apple Music. -->
   <key>com.apple.security.automation.apple-events</key><true/>
+  <!-- Likewise for the photo library; used only by media widgets showing a Photos album. -->
+  <key>com.apple.security.personal-information.photos-library</key><true/>
 </dict>
 </plist>

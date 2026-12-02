@@ -32,6 +32,10 @@ enum Permissions {
     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
   }
 
+  static func openPhotosSettings() {
+    open("x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")
+  }
+
   private static func open(_ url: String) {
     if let u = URL(string: url) { NSWorkspace.shared.open(u) }
   }
