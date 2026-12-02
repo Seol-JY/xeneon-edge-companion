@@ -19,6 +19,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case sleep
   /// Discord voice: on a call or not, and with a linked app, who is in it.
   case discord
+  /// Spotify's current track with artwork and playback controls.
+  case spotify
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
   /// One full-height terminal, with its width configured separately.
@@ -170,6 +172,8 @@ struct AppSettings: Codable, Equatable {
   var homeTemperatureLabel = ""
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
+  /// The user's own Spotify app for the optional Web API link (PKCE, no secret); tokens are in the keychain.
+  var spotifyClientID = ""
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -222,6 +226,7 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
     discordClientID = v(.discordClientID, discordClientID)
+    spotifyClientID = v(.spotifyClientID, spotifyClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     profiles = v(.profiles, profiles)

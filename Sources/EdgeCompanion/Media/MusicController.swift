@@ -223,7 +223,8 @@ final class MusicController: ObservableObject {
     }
   }
 
-  private typealias Art = (image: NSImage, backdrop: NSImage?, accent: Color)
+  /// Shared with SpotifyController.
+  typealias Art = (image: NSImage, backdrop: NSImage?, accent: Color)
 
   /// Music's own artwork first. Tracks streamed from Apple Music often have none, or get it only
   /// a few seconds in, so try again once and then look the cover up in Apple's iTunes Search API.
@@ -341,7 +342,8 @@ final class MusicController: ObservableObject {
     return URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb"))
   }
 
-  private static func makeArt(_ data: Data) -> Art? {
+  /// Decoded artwork with its backdrop and accent colour; also used by SpotifyController.
+  static func makeArt(_ data: Data) -> Art? {
     guard !data.isEmpty, let image = NSImage(data: data),
           let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
     return (image, makeBackdrop(cg), accentColor(cg))

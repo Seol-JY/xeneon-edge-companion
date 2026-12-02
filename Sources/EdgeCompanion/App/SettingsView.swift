@@ -304,6 +304,7 @@ private struct DashboardTab: View {
       UsageSection()
       WebPageSection(store: store)
       DiscordSection(store: store)
+      SpotifySection(store: store)
       Section(tr("알림", "Notifications")) {
         Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
         Text(tr("알림 배너가 뜨면 이를 인식해 표시해요. Mac의 설정에 따라 실제로 Mac에 배너가 뜨는 경우에만 연동돼요.",
@@ -364,6 +365,7 @@ extension WidgetKind {
     case .volume: return tr("볼륨", "Volume")
     case .sleep: return tr("잠자기", "Sleep")
     case .discord: return "Discord"
+    case .spotify: return "Spotify"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")
@@ -530,6 +532,109 @@ private struct DiscordSection: View {
   private var statusColor: Color {
     switch discord.link {
     case .ready: return .green
+    case .failed: return .orange
+    default: return .secondary
+    }
+  }
+}
+
+// MARK: - Spotify
+
+private struct SpotifySection: View {
+  @ObservedObject var store: SettingsStore
+  @ObservedObject private var web = SpotifyWebAPI.shared
+  @State private var clientID = ""
+  @State private var showSteps = false
+
+  var body: some View {
+    Section("Spotify") {
+      Text(tr("설정 없이도 Spotify 위젯은 이 Mac의 Spotify 앱에서 재생 중인 곡을 보여 줘요. 내 Spotify 앱을 연결하면 기기 전환과 볼륨, 보관함(플레이리스트, 앨범, 좋아요 표시한 곡, 최근 재생), 셔플과 반복을 쓸 수 있어요. 재생 제어에는 Spotify Premium이 필요해요.",
+              "Without setup, the Spotify widget shows what the Spotify app on this Mac is playing, including volume. Connect your own Spotify app to switch devices, control volume on the active Spotify Connect device, browse your library (playlists, albums, Liked Songs, recently played), and use shuffle and repeat. Controlling playback needs Spotify Premium."))
+        .font(.caption).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      LabeledContent(tr("상태", "Status")) { Text(status).foregroundStyle(statusColor) }
+      HStack(spacing: 10) {
+        Text("Client ID")
+          .font(.callout.weight(.medium))
+          .frame(width: 96, alignment: .leading)
+        TextField("", text: $clientID, prompt: Text(tr("Spotify 앱의 Client ID", "Your Spotify app's Client ID")))
+          .textFieldStyle(.roundedBorder)
+          .font(.system(.body, design: .monospaced))
+          .labelsHidden()
+          .disabled(web.isConnected)
+          .onSubmit { save() }
+      }
+      .padding(10)
+      .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
+      LabeledContent(tr("리디렉션 URI", "Redirect URI")) {
+        HStack {
+          Text(SpotifyWebAPI.redirectURI).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+          Button(tr("복사", "Copy")) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(SpotifyWebAPI.redirectURI, forType: .string)
+          }
+        }
+      }
+      HStack {
+        Button(tr("개발자 대시보드 열기", "Open developer dashboard")) { NSWorkspace.shared.open(SpotifyWebAPI.dashboardURL) }
+        Spacer()
+        switch web.connection {
+        case .connected:
+          Button(tr("연결 해제", "Disconnect")) { web.disconnect() }
+        case .waitingForBrowser:
+          Button(tr("취소", "Cancel")) { web.cancelConnect() }
+        case .off, .failed:
+          Button(tr("Spotify 연결", "Connect Spotify")) {
+            save()
+            web.connect()
+          }
+          .disabled(clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+      }
+      DisclosureGroup(tr("연결 방법", "How to connect"), isExpanded: $showSteps) {
+        VStack(alignment: .leading, spacing: 8) {
+          step(1, tr("developer.spotify.com/dashboard에서 Create app을 눌러요. 이름과 설명은 아무거나 괜찮아요.",
+                     "At developer.spotify.com/dashboard, click Create app. Any name and description work."))
+          step(2, tr("Redirect URIs에 위의 리디렉션 URI를 그대로 추가해요 (localhost가 아니라 127.0.0.1).",
+                     "Under Redirect URIs, add the redirect URI above exactly (127.0.0.1, not localhost)."))
+          step(3, tr("사용할 API로 Web API를 선택하고 저장해요.", "Under APIs used, tick Web API, agree to the terms and save."))
+          step(4, tr("개발 모드 앱은 User Management에 내 Spotify 계정 이메일을 추가해야 해요.",
+                     "Apps in development mode only work for listed users: add your Spotify account's email under User Management."))
+          step(5, tr("Settings에서 Client ID를 복사해 위에 붙여 넣고 Spotify 연결을 눌러요. 브라우저에서 동의하면 끝이에요.",
+                     "Copy the Client ID from the app's Settings, paste it above and click Connect Spotify, then agree in the browser."))
+          Text(tr("Client Secret은 필요 없어요 (PKCE). 토큰은 로그인 키체인에 저장돼요.",
+                  "No Client Secret is needed (PKCE). Tokens are kept in the login keychain."))
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.top, 6)
+      }
+    }
+    .onAppear { clientID = store.settings.spotifyClientID }
+  }
+
+  private func save() {
+    store.settings.spotifyClientID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  private func step(_ n: Int, _ text: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text("\(n)").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+      Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private var status: String {
+    switch web.connection {
+    case .off: return tr("기본 모드 (연결 안 됨)", "Basic (not connected)")
+    case .waitingForBrowser: return tr("브라우저에서 동의를 기다리는 중", "Waiting for you to agree in the browser")
+    case let .connected(user): return user.isEmpty ? tr("연결됨", "Connected") : tr("연결됨 · \(user)", "Connected · \(user)")
+    case let .failed(message): return tr("연결 실패: \(message)", "Failed: \(message)")
+    }
+  }
+
+  private var statusColor: Color {
+    switch web.connection {
+    case .connected: return .green
     case .failed: return .orange
     default: return .secondary
     }

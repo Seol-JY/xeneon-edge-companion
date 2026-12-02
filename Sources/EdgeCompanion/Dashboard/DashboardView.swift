@@ -30,6 +30,7 @@ struct DashboardView: View {
     GeometryReader { geo in
       pages(s, width: geo.size.width)
     }
+    .overlay { SpotifyOverlay() }
     .overlay { NotificationOverlay() }
     .background(Theme.background)
     .preferredColorScheme(.dark)
@@ -37,6 +38,8 @@ struct DashboardView: View {
     .onChange(of: s.terminalFontSize) { _, size in terminal.configure(fontSize: size, useTmux: s.terminalUseTmux) }
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
+      // The Spotify sheet covers the page; a sideways drag there shouldn't turn it underneath.
+      guard SpotifyWebAPI.shared.panel == nil else { return }
       // A widget with its own pages takes the swipe; otherwise turn the dashboard page.
       if !TilePager.shared.handleSwipe(step: swipe.step, at: swipe.start) {
         go(to: page + swipe.step, count: s.pages.count)
@@ -153,6 +156,7 @@ struct WidgetHost: View {
     case .volume: VolumeWidget(id: slot.id)
     case .sleep: SleepWidget()
     case .discord: DiscordWidget(id: slot.id)
+    case .spotify: SpotifyWidget()
     case .homeTemperature: HomeTemperatureWidget()
     case .web: WebWidget()
     case .media: MediaWidget(slotID: slot.id)
