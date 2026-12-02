@@ -72,6 +72,7 @@ struct LayoutEditor: View {
           ForEach(GridLayout.pack(page.slots.map(\.size)) ?? [], id: \.index) { p in
             let frame = cells.frame(p)
             tile(page.slots[p.index])
+              .background(RoundedRectangle(cornerRadius: 6).fill(Color.black))   // hides the cell outlines
               .frame(width: frame.width, height: frame.height)
               .offset(x: inset + frame.minX, y: inset + frame.minY)
           }
@@ -172,9 +173,12 @@ struct LayoutEditor: View {
             page?.hasRoom(for: target, replacing: slot.id) == true else { return nil }
       return { resize(slot.id, target) }
     }
-    return Stepper(label, onIncrement: step(1), onDecrement: step(-1))
-      .monospacedDigit()
-      .fixedSize()
+    // The label is drawn separately: a grouped Form spreads a stepper's own label across a full row.
+    return HStack(spacing: 4) {
+      Text(label).monospacedDigit()
+      Stepper(label, onIncrement: step(1), onDecrement: step(-1)).labelsHidden()
+    }
+    .fixedSize()
   }
 
   // MARK: Edits
