@@ -26,6 +26,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- A clock widget in four styles (digital, analog, flip tiles and binary), 12- or 24-hour, with or
+  without seconds and the date. It can add up to four world clocks, the week number, day of the
+  year, time zone, current weather, sunrise and sunset, and the moon phase, as many as fit its
+  size. Set in Settings → Dashboard → Clock widget.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A web page widget showing any address you set, with logins kept between launches.
@@ -157,8 +161,9 @@ MonitorControl.
 - Notification banners are read with the Accessibility permission, only as they appear on screen.
   Their contents stay on this Mac.
 - The weather widget uses [Open-Meteo](https://open-meteo.com/) (data under CC BY 4.0). Searching
-  for a place sends what you typed. While the widget is on screen, the chosen place's coordinates
-  are sent every 15 minutes. The Mac's own location is never read.
+  for a place sends what you typed. While the widget, or a clock showing the weather, is on
+  screen, the chosen place's coordinates are sent every 15 minutes. The Mac's own location is
+  never read.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
