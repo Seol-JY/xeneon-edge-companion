@@ -28,7 +28,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
-- A web page widget showing any address you set, with logins kept between launches.
+- A web page widget showing any address you set, with logins kept between launches. Large values
+  a page keeps saving again are written to disk at most once a minute.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
