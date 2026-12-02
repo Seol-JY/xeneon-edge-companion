@@ -33,6 +33,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
+- A weather widget: current weather, the next hours and the coming days for a place you pick in
+  Settings → Dashboard → Weather, in °C or °F. No account or API key is needed.
 - A Discord widget: shows when you're on a call with no setup.
   Linked to your own Discord application, it also shows the channel, who is in it and speaking,
   and controls Discord's mute, deafen and leave.
@@ -185,6 +187,9 @@ MonitorControl.
   microphone is checked.
 - Notification banners are read with the Accessibility permission, only as they appear on screen.
   Their contents stay on this Mac.
+- The weather widget uses [Open-Meteo](https://open-meteo.com/) (data under CC BY 4.0). Searching
+  for a place sends what you typed. While the widget is on screen, the chosen place's coordinates
+  are sent every 15 minutes. The Mac's own location is never read.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
