@@ -50,7 +50,7 @@ struct DashboardView: View {
     let current = min(page, max(count - 1, 0))
     ZStack {
       if count > 0 {
-        PageGrid(page: s.pages[current], terminalWidth: s.terminalWidth)
+        PageGrid(page: s.pages[current])
           .padding(Theme.padding)
           .frame(width: width)
           .compositingGroup()
@@ -93,31 +93,44 @@ struct DashboardView: View {
 
 }
 
-/// One page: widgets packed into two rows. Every cell gets an exact frame, so a value changing
+/// One page: widgets on the 8 × 2 grid. Every cell gets an exact frame, so a value changing
 /// inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
   let page: DashboardPage
-  var terminalWidth: CGFloat = SettingsStore.shared.settings.terminalWidth
+  @ObservedObject private var flip = WidgetFlip.shared
 
   var body: some View {
     GeometryReader { geo in
-      let layout = GridLayout.pack(page.slots.map { $0.kind == .terminal ? .tall : $0.size })
-      let terminalColumn = layout.placements.first { page.slots[$0.index].kind == .terminal }?.column
-      let metrics = GridLayout.columnMetrics(count: layout.columnCount, width: geo.size.width,
-                                            gap: Theme.gap, fixedColumn: terminalColumn, fixedWidth: terminalWidth)
-      let cellH = (geo.size.height - Theme.gap) / 2
+      let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
+      let placements = GridLayout.pack(page.slots.map(\.size)) ?? []
       ZStack(alignment: .topLeading) {
-        ForEach(layout.placements, id: \.index) { p in
-          let slot = page.slots[p.index]
-          let w = metrics.widths[p.column ..< p.column + p.columns].reduce(0, +) + Theme.gap * CGFloat(p.columns - 1)
-          let h = cellH * CGFloat(p.rows) + Theme.gap * CGFloat(p.rows - 1)
-          WidgetHost(slot: slot)
-            .frame(width: floor(w), height: floor(h))
+        ForEach(placements, id: \.index) { p in
+          let frame = cells.frame(p)
+          let turned = page.slots[p.index].id == flip.slotID
+          WidgetHost(slot: page.slots[p.index])
+            .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
-            .offset(x: floor(metrics.origins[p.column]), y: floor((cellH + Theme.gap) * CGFloat(p.row)))
+            // Turned over, the widget stays in place behind its settings, so it keeps its state.
+            .modifier(CardSide(angle: turned ? 180 : 0))
+            .allowsHitTesting(!turned)
+            .offset(x: floor(frame.minX), y: floor(frame.minY))
+            .zIndex(turned ? 1 : 0)
+        }
+        if let p = placements.first(where: { page.slots[$0.index].id == flip.slotID }) {
+          let slot = page.slots[p.index]
+          let frame = cells.frame(WidgetFlip.settingsPlacement(of: p))
+          WidgetSettingsSide(slot: slot)
+            .frame(width: floor(frame.width), height: floor(frame.height))
+            .offset(x: floor(frame.minX), y: floor(frame.minY))
+            .id(slot.id)
+            .transition(.settingsSide(widget: cells.frame(p), settings: frame))
+            .zIndex(2)
         }
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+      .onAppear { flip.show(page, gridSize: geo.size) }
+      .onChange(of: page) { _, page in flip.show(page, gridSize: geo.size) }
+      .onChange(of: geo.size) { _, size in flip.show(page, gridSize: size) }
     }
   }
 }

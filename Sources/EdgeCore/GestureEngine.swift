@@ -10,6 +10,9 @@ public enum GestureAction: Equatable, Sendable {
   /// Press-and-release at one point (a tap).
   case click(CGPoint, clickCount: Int)
   case rightClick(CGPoint)
+  /// The finger has rested in one place for `holdDelay`. Sent once per touch, on top of whatever the
+  /// touch is otherwise doing (a right-click may have come first, a drag or click may still follow).
+  case hold(CGPoint)
   /// Continuous pixel scroll at `point`. Positive `dy` moves content down (follows the finger).
   case scroll(at: CGPoint, dx: Double, dy: Double, phase: ScrollPhase)
   case momentum(at: CGPoint, dx: Double, dy: Double, phase: ScrollPhase)
@@ -26,6 +29,10 @@ public struct GestureConfig: Equatable, Sendable {
   /// Movement (points) before a touch stops being a tap.
   public var tapSlop: Double = 12
   public var longPressDelay: TimeInterval = 0.55
+  /// Resting this long is a hold, which turns a dashboard widget over.
+  public var holdDelay: TimeInterval = 2
+  /// Drift allowed during a hold once the long press has fired: a finger rolls a little in two seconds.
+  public var holdSlop: Double = 30
   /// Holding still this long before moving turns the move into a click-drag instead of a scroll.
   public var holdToDragDelay: TimeInterval = 0.3
   /// A mostly horizontal move becomes a click-drag (sliders) rather than a horizontal scroll.
@@ -62,6 +69,8 @@ public struct GestureEngine: Sendable {
   }
 
   private var state: State = .idle
+  /// Where and when the finger landed, until it moves away or the hold is sent.
+  private var resting: (start: CGPoint, time: TimeInterval)?
   private var lastPoint: CGPoint = .zero
   private var lastSampleTime: TimeInterval = 0
   private var velocitySamples: [(t: TimeInterval, dx: Double, dy: Double)] = []
@@ -94,6 +103,7 @@ public struct GestureEngine: Sendable {
       case .idle:
         out += stopMomentum()
         state = .pending(start: point, startTime: time)
+        resting = (point, time)
         lastPoint = point
         velocitySamples.removeAll()
         out.append(.touchBegan(point))
@@ -132,8 +142,9 @@ public struct GestureEngine: Sendable {
           lastPoint = point
         }
       case .consumed:
-        break
+        if let r = resting, hypot(point.x - r.start.x, point.y - r.start.y) > config.holdSlop { resting = nil }
       }
+      out += holdIfRested(now: time)
     } else {
       out += lift(at: point, time: time, clean: true)
     }
@@ -158,6 +169,7 @@ public struct GestureEngine: Sendable {
     case .idle:
       break
     }
+    out += holdIfRested(now: now)
 
     if var v = momentumVelocity {
       let dt = max(now - momentumLastTick, 1.0 / 240)
@@ -183,6 +195,16 @@ public struct GestureEngine: Sendable {
   }
 
   // MARK: - Internals
+
+  private mutating func holdIfRested(now: TimeInterval) -> [GestureAction] {
+    switch state {
+    case .pending, .consumed: break
+    case .idle, .dragging, .scrolling: resting = nil
+    }
+    guard let r = resting, now - r.time >= config.holdDelay else { return [] }
+    resting = nil
+    return [.hold(r.start)]
+  }
 
   /// `clean` is false when the lift was inferred (watchdog/reset): never turn that into a click.
   private mutating func lift(at point: CGPoint, time: TimeInterval, clean: Bool) -> [GestureAction] {

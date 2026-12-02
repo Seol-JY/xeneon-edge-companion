@@ -169,6 +169,22 @@ enum Launcher {
     return image
   }
 
+  /// Asks for apps on the main display and adds them to the launcher.
+  @MainActor static func addApps() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.application]
+    panel.directoryURL = URL(fileURLWithPath: "/Applications")
+    panel.allowsMultipleSelection = true
+    guard panel.runOnMainDisplay() == .OK else { return }
+    for url in panel.urls {
+      let bundle = Bundle(url: url)
+      let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+        ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+        ?? url.deletingPathExtension().lastPathComponent
+      SettingsStore.shared.settings.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
+    }
+  }
+
   /// Opens apps on the main display: the app is activated normally and macOS places new windows on
   /// the display with the cursor, which the mouse fence keeps off the Edge.
   static func open(_ item: LauncherItem) {
@@ -192,5 +208,23 @@ enum Launcher {
     let cfg = NSWorkspace.OpenConfiguration()
     cfg.activates = true
     NSWorkspace.shared.openApplication(at: url, configuration: cfg)
+  }
+}
+
+extension NSOpenPanel {
+  /// Runs the panel on the main display. Asked for from the Edge it could open there, under the
+  /// dashboard, where nobody could close it.
+  @MainActor func runOnMainDisplay() -> NSApplication.ModalResponse {
+    WidgetFlip.releaseKeyboard()
+    NSApp.activate(ignoringOtherApps: true)
+    // The panel only takes a position once it is on screen.
+    let move = Timer(timeInterval: 0.05, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, let main = NSScreen.screens.first(where: { $0.frame.origin == .zero }), !main.frame.intersects(self.frame) else { return }
+        self.setFrameOrigin(NSPoint(x: main.visibleFrame.midX - self.frame.width / 2, y: main.visibleFrame.midY - self.frame.height / 2))
+      }
+    }
+    RunLoop.main.add(move, forMode: .modalPanel)
+    return runModal()
   }
 }
