@@ -19,6 +19,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case sleep
   /// Discord voice: on a call or not, and with a linked app, who is in it.
   case discord
+  /// Stock, index, currency and crypto prices (symbols in `AppSettings.stockSymbols`).
+  case stocks
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
   /// One full-height terminal, with its width configured separately.
@@ -170,6 +172,8 @@ struct AppSettings: Codable, Equatable {
   var homeTemperatureLabel = ""
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
+  /// Yahoo Finance symbols shown by the stocks widget, in order.
+  var stockSymbols = ["^GSPC", "^IXIC", "AAPL", "MSFT", "NVDA"]
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -222,6 +226,7 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
     discordClientID = v(.discordClientID, discordClientID)
+    stockSymbols = StockSymbols.clean(v(.stockSymbols, stockSymbols))
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     profiles = v(.profiles, profiles)
