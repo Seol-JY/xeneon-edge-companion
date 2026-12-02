@@ -29,7 +29,7 @@ final class SystemEventInjector {
   private func run(_ actions: [GestureAction]) {
     for (index, action) in actions.enumerated() {
       switch action {
-      case .touchBegan, .touchEnded:
+      case .touchBegan, .touchEnded, .hold:
         break
       case let .pointerDown(p, count):
         borrowCursor(to: p)

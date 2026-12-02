@@ -101,6 +101,10 @@ display mode, applies color presets and opens Settings.
 - Moving a finger scrolls. Holding briefly and then moving drags. Holding still right-clicks.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
+- Hold a dashboard widget for two seconds to turn it over to its settings: what it shows, its size,
+  order and page, or removing it. Small widgets grow to 2×2 meanwhile. Tap Done, or hold again, to turn
+  it back. Text is typed on the Mac's keyboard after touching the field. On the dashboard a shorter long
+  press right-clicks when the finger lifts.
 - Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
   width and height, move it to another page or remove it. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.

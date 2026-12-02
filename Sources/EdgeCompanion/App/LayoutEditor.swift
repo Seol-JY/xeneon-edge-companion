@@ -168,10 +168,9 @@ struct LayoutEditor: View {
   /// Grows or shrinks one dimension by a cell; a step the widget or the page has no room for is disabled.
   private func sizeStepper(_ label: String, _ slot: WidgetSlot, size: (Int) -> WidgetSize) -> some View {
     func step(_ delta: Int) -> (() -> Void)? {
-      let target = size(delta), minimum = slot.kind.minimumSize
-      guard target != slot.size, target.columns >= minimum.columns, target.rows >= minimum.rows,
-            page?.hasRoom(for: target, replacing: slot.id) == true else { return nil }
-      return { resize(slot.id, target) }
+      let target = size(delta)
+      guard page?.canResize(slot, to: target) == true else { return nil }
+      return { store.settings.resizeWidget(slot.id, to: target) }
     }
     // The label is drawn separately: a grouped Form spreads a stepper's own label across a full row.
     return HStack(spacing: 4) {
@@ -212,22 +211,12 @@ struct LayoutEditor: View {
   }
 
   private func remove(_ id: UUID) {
-    updatePage { $0.slots.removeAll { $0.id == id } }
+    store.settings.removeWidget(id)
     selected = nil
   }
 
-  private func resize(_ id: UUID, _ size: WidgetSize) {
-    updatePage { page in
-      if let i = page.slots.firstIndex(where: { $0.id == id }) { page.slots[i].size = size }
-    }
-  }
-
   private func shift(_ id: UUID, by delta: Int) {
-    updatePage { page in
-      guard let i = page.slots.firstIndex(where: { $0.id == id }) else { return }
-      let j = min(max(i + delta, 0), page.slots.count - 1)
-      page.slots.swapAt(i, j)
-    }
+    store.settings.shiftWidget(id, by: delta)
   }
 
   private func move(_ dragged: UUID, before target: UUID) {
@@ -241,14 +230,7 @@ struct LayoutEditor: View {
   }
 
   private func moveToPage(_ id: UUID, _ target: Int) {
-    var all = store.settings.pages
-    guard all.indices.contains(pageIndex), all.indices.contains(target),
-          let i = all[pageIndex].slots.firstIndex(where: { $0.id == id }),
-          all[target].hasRoom(for: all[pageIndex].slots[i].size) else { return }
-    let slot = all[pageIndex].slots.remove(at: i)
-    all[target].slots.append(slot)
-    store.settings.pages = all
-    selected = nil
+    if store.settings.moveWidget(id, toPage: target) { selected = nil }
   }
 
   private func addPage() {

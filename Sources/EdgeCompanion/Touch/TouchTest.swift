@@ -122,6 +122,8 @@ final class TouchTestModel: ObservableObject {
         log(count >= 3 ? tr("트리플 탭", "Triple tap") : count == 2 ? tr("더블 탭", "Double tap") : tr("탭", "Tap"))
       case .rightClick:
         log(tr("길게 누르기 → 우클릭", "Long press → right-click"))
+      case .hold:
+        log(tr("2초 누르기 → 위젯 설정", "Two-second hold → widget settings"))
       case let .pointerDown(p, _):
         dragStart = p
         log(tr("드래그 시작", "Drag started"))

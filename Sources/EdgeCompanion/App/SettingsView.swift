@@ -319,26 +319,10 @@ private struct DashboardTab: View {
             Button { store.settings.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
           }
         }
-        Button(tr("앱 추가…", "Add app…")) { addApp() }
+        Button(tr("앱 추가…", "Add app…")) { Launcher.addApps() }
       }
     }
     .formStyle(.grouped)
-  }
-
-
-  private func addApp() {
-    let panel = NSOpenPanel()
-    panel.allowedContentTypes = [.application]
-    panel.directoryURL = URL(fileURLWithPath: "/Applications")
-    panel.allowsMultipleSelection = true
-    guard panel.runModal() == .OK else { return }
-    for url in panel.urls {
-      let bundle = Bundle(url: url)
-      let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-        ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
-        ?? url.deletingPathExtension().lastPathComponent
-      store.settings.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
-    }
   }
 }
 
@@ -594,18 +578,8 @@ private struct UsageSection: View {
   }
 
   private func toggleClaude() {
-    message = nil
-    do {
-      if claudeConnected { try ClaudeStatusLine.disconnect() } else { try ClaudeStatusLine.connect() }
-    } catch ClaudeStatusLine.ConnectError.notInstalled {
-      message = tr("Applications 폴더에 설치된 앱에서만 연결할 수 있어요 (scripts/build-app.sh --install).", "Connect from the app installed in Applications (scripts/build-app.sh --install).")
-    } catch ClaudeStatusLine.ConnectError.otherStatusLine(let command) {
-      message = tr("이미 다른 상태줄이 설정돼 있어서 바꾸지 않았어요: ", "A different status line is already set, so nothing was changed: ") + command
-    } catch {
-      message = "\(error)"
-    }
+    message = ClaudeStatusLine.toggle()
     claudeConnected = ClaudeStatusLine.isConnected
-    Task { @MainActor in UsageService.shared.reloadClaude() }
   }
 }
 

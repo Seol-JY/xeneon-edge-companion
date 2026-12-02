@@ -51,6 +51,17 @@ public enum GridLayout {
     public var row: Int
     public var columns: Int
     public var rows: Int
+
+    /// At least `size`, still covering the original cells and inside the grid: it grows to the
+    /// right and down, and back from the edges where there is no room.
+    public func grown(to size: WidgetSize) -> Placement {
+      var p = self
+      p.columns = max(columns, size.columns)
+      p.rows = max(rows, size.rows)
+      p.column = min(column, GridLayout.columns - p.columns)
+      p.row = min(row, GridLayout.rows - p.rows)
+      return p
+    }
   }
 
   /// Equal cells covering a page of `size`. Shared by the dashboard and its scaled editor preview.

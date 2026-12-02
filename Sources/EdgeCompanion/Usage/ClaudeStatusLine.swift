@@ -119,6 +119,21 @@ enum ClaudeStatusLine {
     try save(settings)
   }
 
+  /// Connects or disconnects, for the settings buttons. Returns what went wrong, if anything.
+  static func toggle() -> String? {
+    defer { Task { @MainActor in UsageService.shared.reloadClaude() } }
+    do {
+      if isConnected { try disconnect() } else { try connect() }
+      return nil
+    } catch ConnectError.notInstalled {
+      return tr("Applications 폴더에 설치된 앱에서만 연결할 수 있어요 (scripts/build-app.sh --install).", "Connect from the app installed in Applications (scripts/build-app.sh --install).")
+    } catch ConnectError.otherStatusLine(let command) {
+      return tr("이미 다른 상태줄이 설정돼 있어서 바꾸지 않았어요: ", "A different status line is already set, so nothing was changed: ") + command
+    } catch {
+      return "\(error)"
+    }
+  }
+
   private static func backup() throws {
     guard FileManager.default.fileExists(atPath: settingsURL.path) else { return }
     let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")

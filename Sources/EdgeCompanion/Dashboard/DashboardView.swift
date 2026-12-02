@@ -97,20 +97,40 @@ struct DashboardView: View {
 /// inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
   let page: DashboardPage
+  @ObservedObject private var flip = WidgetFlip.shared
 
   var body: some View {
     GeometryReader { geo in
       let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
+      let placements = GridLayout.pack(page.slots.map(\.size)) ?? []
       ZStack(alignment: .topLeading) {
-        ForEach(GridLayout.pack(page.slots.map(\.size)) ?? [], id: \.index) { p in
+        ForEach(placements, id: \.index) { p in
           let frame = cells.frame(p)
+          let turned = page.slots[p.index].id == flip.slotID
           WidgetHost(slot: page.slots[p.index])
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
+            // Turned over, the widget stays in place behind its settings, so it keeps its state.
+            .modifier(CardSide(angle: turned ? 180 : 0))
+            .allowsHitTesting(!turned)
             .offset(x: floor(frame.minX), y: floor(frame.minY))
+            .zIndex(turned ? 1 : 0)
+        }
+        if let p = placements.first(where: { page.slots[$0.index].id == flip.slotID }) {
+          let slot = page.slots[p.index]
+          let frame = cells.frame(WidgetFlip.settingsPlacement(of: p))
+          WidgetSettingsSide(slot: slot)
+            .frame(width: floor(frame.width), height: floor(frame.height))
+            .offset(x: floor(frame.minX), y: floor(frame.minY))
+            .id(slot.id)
+            .transition(.settingsSide(widget: cells.frame(p), settings: frame))
+            .zIndex(2)
         }
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+      .onAppear { flip.show(page, gridSize: geo.size) }
+      .onChange(of: page) { _, page in flip.show(page, gridSize: geo.size) }
+      .onChange(of: geo.size) { _, size in flip.show(page, gridSize: size) }
     }
   }
 }

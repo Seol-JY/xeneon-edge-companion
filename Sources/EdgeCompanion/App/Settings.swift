@@ -95,6 +95,12 @@ struct DashboardPage: Codable, Equatable, Identifiable {
     GridLayout.pack(slots.filter { $0.id != id }.map(\.size) + [size]) != nil
   }
 
+  /// Whether a widget of this page works at `size` and has the room for it.
+  func canResize(_ slot: WidgetSlot, to size: WidgetSize) -> Bool {
+    let minimum = slot.kind.minimumSize
+    return size != slot.size && size.columns >= minimum.columns && size.rows >= minimum.rows && hasRoom(for: size, replacing: slot.id)
+  }
+
   /// The page itself, followed by extra pages for widgets that don't fit on it.
   func splitToFit() -> [DashboardPage] {
     let runs = GridLayout.paginate(slots.map(\.size))
@@ -274,6 +280,43 @@ extension AppSettings {
     return DashboardPage.defaultPages.map { page in
       DashboardPage(slots: page.slots.filter { had.contains($0.kind) || keep.contains($0.kind) })
     }.filter { !$0.slots.isEmpty }
+  }
+}
+
+/// Changes to one placed widget, made from the layout editor and from the widget's own settings side.
+extension AppSettings {
+  private func location(of id: UUID) -> (page: Int, slot: Int)? {
+    for (p, page) in pages.enumerated() {
+      if let s = page.slots.firstIndex(where: { $0.id == id }) { return (p, s) }
+    }
+    return nil
+  }
+
+  mutating func resizeWidget(_ id: UUID, to size: WidgetSize) {
+    guard let at = location(of: id) else { return }
+    pages[at.page].slots[at.slot].size = size
+  }
+
+  mutating func removeWidget(_ id: UUID) {
+    guard let at = location(of: id) else { return }
+    pages[at.page].slots.remove(at: at.slot)
+  }
+
+  /// Swaps the widget with its neighbour in the page's order.
+  mutating func shiftWidget(_ id: UUID, by delta: Int) {
+    guard let at = location(of: id) else { return }
+    let target = min(max(at.slot + delta, 0), pages[at.page].slots.count - 1)
+    pages[at.page].slots.swapAt(at.slot, target)
+  }
+
+  /// False, changing nothing, when the other page has no room.
+  @discardableResult
+  mutating func moveWidget(_ id: UUID, toPage target: Int) -> Bool {
+    guard let at = location(of: id), pages.indices.contains(target), target != at.page,
+          pages[target].hasRoom(for: pages[at.page].slots[at.slot].size) else { return false }
+    let slot = pages[at.page].slots.remove(at: at.slot)
+    pages[target].slots.append(slot)
+    return true
   }
 }
 

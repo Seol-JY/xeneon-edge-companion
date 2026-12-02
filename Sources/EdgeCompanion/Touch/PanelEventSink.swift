@@ -10,14 +10,32 @@ final class PanelEventSink {
   /// Total finger travel of the current scroll, to recognise page swipes on the dashboard.
   private var scrollTravel: (dx: Double, dy: Double) = (0, 0)
   private var scrollStart: CGPoint = .zero
+  /// A long press right-clicks on the lift, not while the finger is down: held on, it turns the
+  /// widget over instead, and a context menu would already be in the way.
+  private var pendingRightClick: CGPoint?
+  /// This touch turned a widget over; the rest of it does nothing.
+  private var turnedWidget = false
 
   func handle(_ actions: [GestureAction], in window: NSWindow) {
     self.window = window
     for action in actions {
       switch action {
       case let .touchBegan(p):
+        pendingRightClick = nil
+        turnedWidget = false
         prepareFocus(at: p, in: window)
       case .touchEnded:
+        if let p = pendingRightClick {
+          post(.rightMouseDown, at: p, clickCount: 1, in: window)
+          post(.rightMouseUp, at: p, clickCount: 1, in: window)
+        }
+        pendingRightClick = nil
+        turnedWidget = false
+      case let .hold(p):
+        guard window is KioskPanel, WidgetFlip.shared.hold(at: dashboardPoint(p, in: window)) else { break }
+        pendingRightClick = nil
+        turnedWidget = true
+      case .pointerDown where turnedWidget, .pointerDrag where turnedWidget, .pointerUp where turnedWidget, .click where turnedWidget:
         break
       case let .pointerDown(p, count):
         post(.leftMouseDown, at: p, clickCount: count, in: window)
@@ -29,8 +47,7 @@ final class PanelEventSink {
         post(.leftMouseDown, at: p, clickCount: count, in: window)
         post(.leftMouseUp, at: p, clickCount: count, in: window)
       case let .rightClick(p):
-        post(.rightMouseDown, at: p, clickCount: 1, in: window)
-        post(.rightMouseUp, at: p, clickCount: 1, in: window)
+        pendingRightClick = p
       case let .scroll(p, dx, dy, phase):
         if phase == .began {
           scrollTarget = hitView(at: p, in: window)
@@ -55,16 +72,22 @@ final class PanelEventSink {
   private func detectPageSwipe(in window: NSWindow) {
     let (dx, dy) = scrollTravel
     guard !isInsideFocusable(scrollTarget) else { return }
-    // SwiftUI's global space in the hosting view has a top-left origin.
-    let w = windowPoint(scrollStart, in: window)
-    let height = window.contentView?.bounds.height ?? window.frame.height
+    let start = dashboardPoint(scrollStart, in: window)
+    // A widget's settings scroll under the finger; the widgets below them must not take the swipe.
+    guard !WidgetFlip.shared.covers(start) else { return }
     if dy < -70, abs(dy) > abs(dx) * 1.5 {
-      NotificationCenter.default.post(name: .edgeDashboardSwipeUp, object: CGPoint(x: w.x, y: height - w.y))
+      NotificationCenter.default.post(name: .edgeDashboardSwipeUp, object: start)
       return
     }
     guard abs(dx) > 90, abs(dx) > abs(dy) * 1.5 else { return }
     // Finger moving left reveals the next page, like a phone home screen.
-    NotificationCenter.default.post(name: .edgeDashboardSwipe, object: DashboardSwipe(step: dx < 0 ? 1 : -1, start: CGPoint(x: w.x, y: height - w.y)))
+    NotificationCenter.default.post(name: .edgeDashboardSwipe, object: DashboardSwipe(step: dx < 0 ? 1 : -1, start: start))
+  }
+
+  /// Global Quartz point → SwiftUI's global space in the hosting view, which has a top-left origin.
+  private func dashboardPoint(_ p: CGPoint, in window: NSWindow) -> CGPoint {
+    let w = windowPoint(p, in: window)
+    return CGPoint(x: w.x, y: (window.contentView?.bounds.height ?? window.frame.height) - w.y)
   }
 
   private func isInsideFocusable(_ view: NSView?) -> Bool {
