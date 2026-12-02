@@ -116,13 +116,14 @@ struct TimerWidget: View {
             .foregroundStyle(timeColor)
             .opacity(timer.phase == .finished && timer.blink ? 0.35 : 1)
             .lineLimit(1)
+            .minimumScaleFactor(0.6)   // an hour or more in a 1×1
           HStack(spacing: 12) {
             RoundButton(symbol: "arrow.counterclockwise", size: controls * 0.86) { timer.reset() }
             RoundButton(symbol: "minus", size: controls * 0.86) { timer.subtractMinute() }
               .opacity(timer.canSubtractMinute ? 1 : 0.35)
               .disabled(!timer.canSubtractMinute)
             RoundButton(symbol: "plus", size: controls * 0.86) { timer.addMinute() }
-            playButton(height: controls)
+            playButton(height: controls, labeled: geo.size.width >= 330)
           }
         }
         .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
@@ -130,7 +131,7 @@ struct TimerWidget: View {
     }
   }
 
-  private func playButton(height: CGFloat) -> some View {
+  private func playButton(height: CGFloat, labeled: Bool) -> some View {
     let running = timer.phase == .running
     return Button {
       switch timer.phase {
@@ -139,13 +140,20 @@ struct TimerWidget: View {
       default: timer.resume()
       }
     } label: {
-      Label(running ? tr("일시정지", "Pause") : tr("시작", "Start"), systemImage: running ? "pause.fill" : "play.fill")
-        .font(Theme.text(16, weight: .semibold))
-        .foregroundStyle(running ? Theme.textPrimary : Theme.background)
-        .padding(.horizontal, 20)
-        .frame(height: height)
-        .background(Capsule().fill(running ? Color.white.opacity(0.1) : accent))
-        .contentShape(Capsule())
+      Group {
+        if labeled {
+          Label(running ? tr("일시정지", "Pause") : tr("시작", "Start"), systemImage: running ? "pause.fill" : "play.fill")
+            .padding(.horizontal, 20)
+        } else {
+          Image(systemName: running ? "pause.fill" : "play.fill")
+            .frame(width: 76)
+        }
+      }
+      .font(Theme.text(16, weight: .semibold))
+      .foregroundStyle(running ? Theme.textPrimary : Theme.background)
+      .frame(height: height)
+      .background(Capsule().fill(running ? Color.white.opacity(0.1) : accent))
+      .contentShape(Capsule())
     }
     .buttonStyle(PressableStyle())
   }
