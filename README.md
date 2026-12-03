@@ -102,6 +102,8 @@ display mode, applies color presets and opens Settings.
   pages; swipe on the widget or tap a dot.
 - Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
   size, move it to another page or remove it. "Empty space" tiles can be used for gaps.
+- Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
+  it is on.
 - Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; the widget
   shares its cookies. Links that leave the page show a home button on the widget.
