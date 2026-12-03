@@ -96,13 +96,20 @@ extension DashboardTheme: CustomTestStringConvertible {
     #expect(Set(shipped) == Set(DashboardTheme.all.compactMap(\.image).map { "\($0).jpg" }))
   }
 
-  /// The picture itself can be brighter than the theme's gradient, so text is checked over it too, on
-  /// averages of 20 × 20 pixels: about a letter.
+  /// The picture itself can be brighter than the theme's gradient, so text is checked over it too.
   @Test(arguments: DashboardTheme.all.filter { $0.image != nil }) func textIsReadableOverTheImage(_ t: DashboardTheme) throws {
     let url = Self.imageFolder.appendingPathComponent("\(try #require(t.image)).jpg")
     let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
     let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-    #expect(image.width == 2560 && image.height == 720)
+    #expect(image.width == LiveScene.width && image.height == LiveScene.height)
+    t.expectReadable(over: image)
+  }
+}
+
+extension DashboardTheme {
+  /// Checks text on averages of 20 × 20 pixels of `image`: about a letter.
+  func expectReadable(over image: CGImage, _ comment: Comment? = nil) {
+    let t = self
     let width = 128, height = 36
     var pixels = [UInt8](repeating: 0, count: width * height * 4)
     pixels.withUnsafeMutableBytes { buffer in
@@ -120,9 +127,9 @@ extension DashboardTheme: CustomTestStringConvertible {
       tertiary = min(tertiary, t.textTertiary.over(card).contrast(with: card))
       for color in t.accents.onCard { accent = min(accent, color.contrast(with: card)) }
     }
-    #expect(primary >= 7)
-    #expect(secondary >= 4.5)
-    #expect(tertiary >= 3)
-    #expect(accent >= 2.5)
+    #expect(primary >= 7, comment)
+    #expect(secondary >= 4.5, comment)
+    #expect(tertiary >= 3, comment)
+    #expect(accent >= 2.5, comment)
   }
 }

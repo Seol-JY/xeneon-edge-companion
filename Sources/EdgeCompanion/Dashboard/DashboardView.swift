@@ -27,11 +27,12 @@ struct DashboardView: View {
 
   var body: some View {
     let s = store.settings
+    let current = min(page, max(s.pages.count - 1, 0))
     GeometryReader { geo in
       pages(s, width: geo.size.width)
     }
     .overlay { NotificationOverlay() }
-    .background(ThemeBackground(palette: ThemeStore.shared.palette))
+    .background(DashboardBackground(isCovered: s.pages.indices.contains(current) && s.pages[current].coversBackground(webURL: s.webURL)))
     .preferredColorScheme(Theme.colorScheme)
     .onAppear {
       terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
@@ -97,6 +98,27 @@ struct DashboardView: View {
 
 }
 
+extension DashboardPage {
+  /// Where the widgets go; the terminal always takes both rows.
+  fileprivate var layout: EdgeCore.GridLayout.Result {
+    GridLayout.pack(slots.map { $0.kind == .terminal ? .tall : $0.size })
+  }
+
+  /// Whether widgets that let nothing through fill the whole grid.
+  fileprivate func coversBackground(webURL: String) -> Bool {
+    let grid = layout
+    let solid = grid.placements.filter { p in
+      switch slots[p.index].kind {
+      case .terminal: return true
+      // Without an address its card shows a hint, and the background through it.
+      case .web: return WebWidgetModel.url(from: webURL) != nil
+      default: return false
+      }
+    }
+    return !solid.isEmpty && solid.reduce(0) { $0 + $1.columns * $1.rows } == grid.columnCount * 2
+  }
+}
+
 /// One page: widgets packed into two rows. Every cell gets an exact frame, so a value changing
 /// inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
@@ -105,7 +127,7 @@ struct PageGrid: View {
 
   var body: some View {
     GeometryReader { geo in
-      let layout = GridLayout.pack(page.slots.map { $0.kind == .terminal ? .tall : $0.size })
+      let layout = page.layout
       let terminalColumn = layout.placements.first { page.slots[$0.index].kind == .terminal }?.column
       let metrics = GridLayout.columnMetrics(count: layout.columnCount, width: geo.size.width,
                                             gap: Theme.gap, fixedColumn: terminalColumn, fixedWidth: terminalWidth)

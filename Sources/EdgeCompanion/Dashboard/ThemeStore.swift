@@ -9,10 +9,12 @@ import SwiftUI
   static let shared = ThemeStore()
 
   private(set) var palette = ThemePalette(.theme(.midnight))
+  /// Whether themes that have a moving background may use it.
+  private(set) var isLive = true
 
-  func select(_ id: DashboardTheme.ID) {
-    guard id != palette.theme.id else { return }
-    palette = ThemePalette(.theme(id))
+  func apply(_ settings: AppSettings) {
+    if settings.theme != palette.theme.id { palette = ThemePalette(.theme(settings.theme)) }
+    if settings.liveBackgrounds != isLive { isLive = settings.liveBackgrounds }
   }
 }
 

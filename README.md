@@ -42,7 +42,7 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   and a layout editor in Settings.
 - 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
   Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
-  terminal colors and card style.
+  terminal colors and card style, and 39 of them have a moving background.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -147,16 +147,24 @@ the Edge to be connected. Midnight (Essentials) is the default. Light themes als
 widget and notifications to their light appearance; a program in the terminal that assumes a dark
 background needs its own light color scheme there.
 
-| Family | Themes (☀︎ = light) |
+The themes marked ▶ have a moving background instead of a still image: drifting clouds and mist, rain,
+snow, a turning galaxy, signals on a circuit board, a grid rushing by. Moving backgrounds in the same place
+turns them all off. They stand still with macOS's Reduce Motion or Low Power Mode on, behind a page filled
+by a web page or the terminal, and while the dashboard is hidden or the Edge is asleep; on battery alone
+they keep moving. They are drawn 15 to 30 times a second, depending on how fast they move. On an M4 the
+drawing took 0.5–3.5% of one CPU core in a test window and, depending on the theme, 0.3–7% of the GPU
+off screen. macOS's own work of putting them on the panel comes on top and isn't in these figures.
+
+| Family | Themes (☀︎ = light, ▶ = moving) |
 |---|---|
 | Essentials | Midnight, Graphite, Daylight ☀︎, Slate, Navy, Onyx, Espresso, Burgundy, Porcelain ☀︎, Linen ☀︎ |
-| Nature | Aurora, Forest, Ember, Ocean, Glacier ☀︎, Canyon, Autumn, Meadow ☀︎, Lagoon, Lavender |
-| Sky | Dawn, Azure ☀︎, Overcast ☀︎, Golden Hour, Dusk, Moonlight, Starlight, Storm, Rain, Snowfall |
-| Space | Nebula, Galaxy, Eclipse, Lunar, Mars, Saturn, Orbit, Supernova, Solar, Deep Space |
-| Technology | Circuit, Blueprint, Oscilloscope, Amber Terminal, Data Center, Fiber, Silicon, Radar, Network, Binary |
-| Futuristic | Synthwave, Neon City, Hologram, Hyperspace, Reactor, Quantum, Lattice, Wireframe, Chrome, Plasma |
+| Nature | Aurora ▶, Forest ▶, Ember, Ocean ▶, Glacier ☀︎, Canyon, Autumn ▶, Meadow ☀︎, Lagoon ▶, Lavender |
+| Sky | Dawn, Azure ☀︎ ▶, Overcast ☀︎, Golden Hour, Dusk, Moonlight ▶, Starlight ▶, Storm ▶, Rain ▶, Snowfall ▶ |
+| Space | Nebula ▶, Galaxy ▶, Eclipse ▶, Lunar, Mars, Saturn, Orbit ▶, Supernova ▶, Solar ▶, Deep Space |
+| Technology | Circuit ▶, Blueprint, Oscilloscope ▶, Amber Terminal ▶, Data Center ▶, Fiber ▶, Silicon, Radar ▶, Network ▶, Binary ▶ |
+| Futuristic | Synthwave ▶, Neon City ▶, Hologram ▶, Hyperspace ▶, Reactor ▶, Quantum ▶, Lattice ▶, Wireframe, Chrome ▶, Plasma ▶ |
 | Materials | Marble ☀︎, Nero, Walnut, Birch ☀︎, Steel, Copper, Carbon Fiber, Velvet, Concrete, Malachite |
-| Abstract | Silk, Prism, Mosaic, Papercut ☀︎, Bauhaus, Ink Wash ☀︎, Bloom, Zen ☀︎, Origami, Halftone |
+| Abstract | Silk ▶, Prism ▶, Mosaic, Papercut ☀︎, Bauhaus, Ink Wash ☀︎ ▶, Bloom ▶, Zen ☀︎, Origami, Halftone ▶ |
 
 ### Color
 
@@ -222,6 +230,9 @@ The theme families are in `Sources/EdgeCore/ThemeCatalog.swift`. Most themes are
 colors, from which `ThemeRecipe.swift` derives the rest; the tests check that text and colors have
 enough contrast, also over the images. The images (`Resources/Themes`) are drawn by the code in
 `scripts/theme-backgrounds`. Widgets take every color from `Theme`, so they follow the selected theme.
+The moving backgrounds are Metal shaders in `Resources/Themes/Live.metal`, one function per theme.
+`LiveScene.swift` says which themes have one and compiles them when first needed, so building the app
+doesn't take Xcode. The tests draw every scene at several moments and check the text over it.
 
 ```sh
 scripts/test.sh                                   # unit tests

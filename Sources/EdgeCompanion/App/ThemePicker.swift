@@ -5,10 +5,12 @@ import SwiftUI
 /// one right away.
 struct ThemeSection: View {
   @Binding var selection: DashboardTheme.ID
+  @Binding var isLive: Bool
   @State private var family: DashboardTheme.Family
 
-  init(selection: Binding<DashboardTheme.ID>) {
+  init(selection: Binding<DashboardTheme.ID>, isLive: Binding<Bool>) {
     _selection = selection
+    _isLive = isLive
     _family = State(initialValue: DashboardTheme.family(of: selection.wrappedValue))
   }
 
@@ -26,6 +28,11 @@ struct ThemeSection: View {
       }
       .padding(.vertical, 4)
       LabeledContent(tr("사용 중", "In use"), value: "\(DashboardTheme.family(of: selection).title) · \(selection.title)")
+      Toggle(isOn: $isLive) {
+        Text(tr("움직이는 배경", "Moving backgrounds"))
+        Text(tr("▶ 표시가 있는 테마에만 있어요. GPU를 조금 쓰고, 저전력 모드이거나 macOS의 ‘동작 줄이기’가 켜져 있으면 멈춘 그림을 보여줘요.",
+                "For the themes marked ▶. They use a little of the GPU, and stand still in Low Power Mode or with macOS's Reduce Motion on."))
+      }
       Text(tr("배경, 위젯과 터미널 색, 글자, 카드 모양이 함께 바뀌어요.", "Sets the background, the widget and terminal colors, the text and the card style."))
         .font(.caption).foregroundStyle(.secondary)
     } header: {
@@ -40,13 +47,23 @@ private struct ThemeTile: View {
   let select: () -> Void
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous), isLive = palette.theme.live != nil
     Button(action: select) {
       VStack(spacing: 6) {
         ThemePreview(palette: palette)
           .frame(height: 66)
           .clipShape(shape)
           .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+          .overlay(alignment: .bottomTrailing) {
+            if isLive {
+              Image(systemName: "play.fill")
+                .font(.system(size: 6))
+                .foregroundStyle(.white)
+                .padding(4)
+                .background(Circle().fill(.black.opacity(0.6)))
+                .padding(3)
+            }
+          }
           .padding(3)
           .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2.5))
         Text(palette.theme.id.title)
@@ -56,7 +73,7 @@ private struct ThemeTile: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(palette.theme.id.title)
+    .accessibilityLabel(palette.theme.id.title + (isLive ? ", " + tr("움직이는 배경", "moving background") : ""))
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 }
