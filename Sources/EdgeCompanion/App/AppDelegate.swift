@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let touchTest = TouchTestController()
   lazy var color = ColorService(settings: store)
   lazy var kiosk = KioskController {
-    AnyView(DashboardView(store: SettingsStore.shared, terminal: TerminalSession.shared))
+    AnyView(DashboardView(store: SettingsStore.shared))
   }
 
   private var statusMenu: StatusMenuController?
@@ -92,7 +92,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       touch.edgeChanged(monitor.state, calibration: store.profile(for: d.profileKey).touchCalibration)
     }
     kiosk.update(state: monitor.state, enabled: s.dashboardEnabled)
-    TerminalSession.shared.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
+    let placed = Set(s.pages.flatMap(\.slots).map(\.id))
+    TerminalSession.update(for: s)
+    WebWidgetModel.keep(placed)
+    TimerModel.keep(placed)
     settingsWindow?.title = tr("EdgeCompanion 설정", "EdgeCompanion Settings")
     reconfigureInputGuards()
     BannerWatcher.shared.setEnabled(s.notificationsEnabled && s.dashboardEnabled && Permissions.canPostEvents)

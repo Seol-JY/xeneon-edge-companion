@@ -272,38 +272,17 @@ private struct ColorTab: View {
 
 private struct DashboardTab: View {
   @ObservedObject var store: SettingsStore
+  @State private var selectedWidget: UUID?
 
   var body: some View {
     Form {
-      Section(tr("터미널", "Terminal")) {
-        Text(tr("배치 편집기에서 터미널 위젯을 하나 추가할 수 있어요. 높이는 전체 높이로 고정되며, 너비는 여기서 조절해요.", "Add one terminal widget in the layout editor. Its height fills the dashboard; adjust its width here."))
-          .font(.caption).foregroundStyle(.secondary)
-        LabeledContent(tr("너비", "Width")) {
-          Slider(value: $store.settings.terminalWidth, in: 600 ... 1900, step: 20).frame(width: 260)
-          Text("\(Int(store.settings.terminalWidth)) pt").monospacedDigit().frame(width: 64)
-        }
-        LabeledContent(tr("글자 크기", "Font size")) {
-          Stepper(value: $store.settings.terminalFontSize, in: 10 ... 22, step: 1) {
-            Text("\(Int(store.settings.terminalFontSize)) pt").monospacedDigit()
-          }
-        }
-        Toggle(tr("tmux 세션으로 실행 (앱을 다시 켜도 작업 유지)", "Run inside tmux (work survives app restarts)"), isOn: $store.settings.terminalUseTmux)
-        if store.settings.terminalUseTmux, TerminalSession.findTmux() != nil {
-          LabeledContent(tr("다른 터미널에서 붙기", "Attach from another terminal")) {
-            Text(TerminalSession.attachCommand).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-          }
-        }
-        if TerminalSession.findTmux() == nil {
-          Text(tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요. `brew install tmux`로 설치할 수 있어요.", "tmux isn't installed, so a plain shell runs. Install it with `brew install tmux`."))
-            .font(.caption).foregroundStyle(.secondary)
-        }
-      }
       Section(tr("위젯 배치", "Widget layout")) {
-        LayoutEditor(store: store)
+        LayoutEditor(store: store, selected: $selectedWidget)
       }
-      UsageSection()
-      WebPageSection(store: store)
-      DiscordSection(store: store)
+      if let slot = selectedWidget.flatMap(store.settings.widget) {
+        // A new identity per widget: what is typed for one must not carry over to the next.
+        WidgetSection(slot: slot, store: store).id(slot.id)
+      }
       Section(tr("알림", "Notifications")) {
         Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
         Text(tr("알림 배너가 뜨면 이를 인식해 표시해요. Mac의 설정에 따라 실제로 Mac에 배너가 뜨는 경우에만 연동돼요.",
@@ -314,34 +293,30 @@ private struct DashboardTab: View {
             .font(.caption).foregroundStyle(.orange)
         }
       }
-      Section(tr("런처", "Launcher")) {
-        ForEach(store.settings.launcherItems) { item in
-          HStack {
-            Text(item.title)
-            Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
-            Button { store.settings.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
-          }
-        }
-        Button(tr("앱 추가…", "Add app…")) { addApp() }
-      }
     }
     .formStyle(.grouped)
   }
+}
 
+/// The settings of the widget selected in the layout editor, and of no other.
+private struct WidgetSection: View {
+  let slot: WidgetSlot
+  @ObservedObject var store: SettingsStore
 
-  private func addApp() {
-    let panel = NSOpenPanel()
-    panel.allowedContentTypes = [.application]
-    panel.directoryURL = URL(fileURLWithPath: "/Applications")
-    panel.allowsMultipleSelection = true
-    guard panel.runModal() == .OK else { return }
-    for url in panel.urls {
-      let bundle = Bundle(url: url)
-      let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-        ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
-        ?? url.deletingPathExtension().lastPathComponent
-      store.settings.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
+  var body: some View {
+    let options = $store.settings[widget: slot.id]
+    switch slot.kind {
+    case .web: WebPageSection(slotID: slot.id, options: options)
+    case .media: MediaSection(slotID: slot.id, store: store)
+    case .terminal: TerminalSection(options: options)
+    case .launcher: LauncherSection(options: options)
+    case .aiUsage: UsageSection()
+    case .discord: DiscordSection(store: store)
+    case .clock, .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature, .spacer:
+      Section(slot.kind.title) {
+        Text(tr("이 위젯은 크기와 위치 말고는 설정이 없어요.", "This widget has no settings besides its size and place."))
+          .font(.caption).foregroundStyle(.secondary)
+      }
     }
   }
 }
@@ -375,7 +350,8 @@ extension WidgetKind {
 // MARK: - Web page widget
 
 private struct WebPageSection: View {
-  @ObservedObject var store: SettingsStore
+  let slotID: UUID
+  @Binding var options: WidgetOptions
   @State private var draft = ""
 
   var body: some View {
@@ -384,33 +360,102 @@ private struct WebPageSection: View {
         TextField(tr("주소", "Address"), text: $draft, prompt: Text("https://…"))
           .onSubmit(apply)
         Button(tr("적용", "Apply"), action: apply)
-          .disabled(draft == store.settings.webURL)
+          .disabled(draft == options.webURL)
       }
       if !draft.isEmpty, WebWidgetModel.url(from: draft) == nil {
         Text(tr("주소 형식이 올바르지 않아요", "That doesn't look like a web address")).font(.caption).foregroundStyle(.orange)
       }
       LabeledContent(tr("확대", "Zoom")) {
-        Slider(value: $store.settings.webZoom, in: 0.5 ... 1.5, step: 0.05).frame(width: 260)
-        Text("\(Int((store.settings.webZoom * 100).rounded()))%").monospacedDigit().frame(width: 48)
+        Slider(value: $options.webZoom, in: 0.5 ... 1.5, step: 0.05).frame(width: 260)
+        Text("\(Int((options.webZoom * 100).rounded()))%").monospacedDigit().frame(width: 48)
       }
       HStack {
         Text(tr("메인 화면에서 창을 엽니다 (로그인이 필요한 경우 사용)", "Opens a window on the main display (use it when you need to sign in)"))
           .font(.caption).foregroundStyle(.secondary)
         Spacer()
-        Button(tr("확인하기", "Open")) { WebLoginWindow.shared.show(store.settings.webURL) }
-          .disabled(WebWidgetModel.url(from: store.settings.webURL) == nil)
-        Button(tr("새로고침", "Reload")) { WebWidgetModel.shared.reload() }
-          .disabled(WebWidgetModel.url(from: store.settings.webURL) == nil)
+        Button(tr("확인하기", "Open")) { WebLoginWindow.show(options.webURL, for: slotID) }
+          .disabled(WebWidgetModel.url(from: options.webURL) == nil)
+        Button(tr("새로고침", "Reload")) { WebWidgetModel.of(slotID).reload() }
+          .disabled(WebWidgetModel.url(from: options.webURL) == nil)
       }
     }
-    .onAppear { draft = store.settings.webURL }
+    .onAppear { draft = options.webURL }
   }
 
   private func apply() {
     let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmed.isEmpty || WebWidgetModel.url(from: trimmed) != nil else { return }
     draft = trimmed
-    store.settings.webURL = trimmed
+    options.webURL = trimmed
+  }
+}
+
+// MARK: - Terminal
+
+private struct TerminalSection: View {
+  @Binding var options: WidgetOptions
+
+  var body: some View {
+    Section(tr("터미널", "Terminal")) {
+      LabeledContent(tr("글자 크기", "Font size")) {
+        Stepper(value: $options.terminalFontSize, in: 10 ... 22, step: 1) {
+          Text("\(Int(options.terminalFontSize)) pt").monospacedDigit()
+        }
+      }
+      Toggle(tr("tmux 세션으로 실행 (앱을 다시 켜도 작업 유지)", "Run inside tmux (work survives app restarts)"), isOn: $options.terminalUseTmux)
+      if options.terminalUseTmux, TerminalSession.findTmux() != nil {
+        LabeledContent(tr("다른 터미널에서 붙기", "Attach from another terminal")) {
+          Text(TerminalSession.attachCommand(options.terminalSession)).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+      }
+      if TerminalSession.findTmux() == nil {
+        Text(tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요. `brew install tmux`로 설치할 수 있어요.", "tmux isn't installed, so a plain shell runs. Install it with `brew install tmux`."))
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
+// MARK: - Launcher
+
+private struct LauncherSection: View {
+  @Binding var options: WidgetOptions
+
+  var body: some View {
+    Section(tr("런처", "Launcher")) {
+      ForEach(options.launcherItems) { item in
+        HStack {
+          Text(item.title)
+          Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          Spacer()
+          Button { options.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+        }
+      }
+      Button(tr("앱 추가…", "Add app…")) { addApp() }
+    }
+  }
+
+  private func addApp() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.application]
+    panel.directoryURL = URL(fileURLWithPath: "/Applications")
+    panel.allowsMultipleSelection = true
+    guard panel.runModal() == .OK else { return }
+    for url in panel.urls {
+      let bundle = Bundle(url: url)
+      let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+        ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+        ?? url.deletingPathExtension().lastPathComponent
+      options.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
+    }
+  }
+}
+
+/// For widgets that show an account: each shows the same one.
+private struct SharedAccountNote: View {
+  var body: some View {
+    Text(tr("이 연결은 같은 종류의 위젯이 모두 함께 써요.", "All widgets of this kind share this connection."))
+      .font(.caption).foregroundStyle(.secondary)
   }
 }
 
@@ -487,6 +532,7 @@ private struct DiscordSection: View {
           .padding(.top, 6)
         }
       }
+      SharedAccountNote()
     }
     .onAppear {
       clientID = store.settings.discordClientID
@@ -594,6 +640,7 @@ private struct UsageSection: View {
         }
         Spacer()
       }
+      SharedAccountNote()
     }
   }
 
