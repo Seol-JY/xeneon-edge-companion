@@ -8,11 +8,14 @@ final class EdgeWebView: WKWebView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The web page widget's single web view, kept alive across dashboard pages so the page is not
-/// reloaded every time it comes back into view. Cookies and storage live in WebKit's default
-/// persistent store, so logins survive restarts (as long as the site's cookies last).
-final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
-  static let shared = WebWidgetModel()
+/// One web page widget's web view, kept alive across dashboard pages so the page is not reloaded
+/// every time it comes back into view. Cookies and storage live in WebKit's default persistent
+/// store, which all web page widgets share, so logins survive restarts (as long as the site's
+/// cookies last).
+@MainActor final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+  private static let instances = WidgetInstances<WebWidgetModel>()
+  static func of(_ slotID: UUID) -> WebWidgetModel { instances.of(slotID) { WebWidgetModel() } }
+  static func keep(_ placed: Set<UUID>) { instances.keep(placed) }
 
   @Published private(set) var isLoading = false
   @Published private(set) var failure: String?
@@ -33,7 +36,7 @@ final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WK
   }()
 
   /// "example.com" → "https://example.com"; nil for an empty or unusable address.
-  static func url(from text: String) -> URL? {
+  nonisolated static func url(from text: String) -> URL? {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
@@ -124,18 +127,18 @@ final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WK
 
 /// The web page widget: the configured page filling the card.
 struct WebWidget: View {
-  @ObservedObject private var store = SettingsStore.shared
-  @ObservedObject private var web = WebWidgetModel.shared
+  let address: String
+  let zoom: Double
+  @ObservedObject var web: WebWidgetModel
 
   var body: some View {
-    let address = store.settings.webURL
     let shape = RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
     Group {
       if WebWidgetModel.url(from: address) == nil {
         WidgetCard {
           VStack(alignment: .leading, spacing: 10) {
             Image(systemName: "globe").font(.system(size: 28, weight: .semibold)).foregroundStyle(Theme.textSecondary)
-            Text(tr("설정 > 대시보드에서 띄울 웹페이지 주소를 넣어 주세요", "Set the page to show in Settings > Dashboard"))
+            Text(tr("설정 > 대시보드에서 이 위젯을 누르고 띄울 웹페이지 주소를 넣어 주세요", "Click this widget in Settings > Dashboard and set the page to show"))
               .font(Theme.text(15, weight: .medium))
               .foregroundStyle(Theme.textSecondary)
           }
@@ -155,11 +158,11 @@ struct WebWidget: View {
       }
     }
     .onAppear {
-      web.setZoom(store.settings.webZoom)
+      web.setZoom(zoom)
       web.show(address)
     }
     .onChange(of: address) { _, new in web.show(new) }
-    .onChange(of: store.settings.webZoom) { _, z in web.setZoom(z) }
+    .onChange(of: zoom) { _, z in web.setZoom(z) }
   }
 
   private var homeButton: some View {
@@ -196,7 +199,7 @@ struct WebWidget: View {
   }
 }
 
-/// Hosts the shared web view in a plain container, so SwiftUI rebuilding this view never tears
+/// Hosts the widget's web view in a plain container, so SwiftUI rebuilding this view never tears
 /// the page down.
 private struct WebViewHost: NSViewRepresentable {
   let webView: WKWebView
@@ -224,14 +227,24 @@ private struct WebViewHost: NSViewRepresentable {
   }
 }
 
-/// A normal window on the main display sharing the widget's cookies and storage, for signing in
-/// with a keyboard. Closing it reloads the widget so it picks up the new session.
-final class WebLoginWindow: NSObject, NSWindowDelegate {
-  static let shared = WebLoginWindow()
+/// A normal window on the main display sharing the widgets' cookies and storage, for signing in
+/// with a keyboard. Closing it reloads the widget it was opened for, so it picks up the new session.
+@MainActor final class WebLoginWindow: NSObject, NSWindowDelegate {
+  private static var open: [UUID: WebLoginWindow] = [:]
+  private let slotID: UUID
   private var window: NSWindow?
 
-  func show(_ address: String) {
+  private init(slotID: UUID) { self.slotID = slotID }
+
+  /// Opens the page of the widget in `slotID`, or brings its window to the front.
+  static func show(_ address: String, for slotID: UUID) {
     guard let url = WebWidgetModel.url(from: address) else { return }
+    let login = open[slotID] ?? WebLoginWindow(slotID: slotID)
+    open[slotID] = login
+    login.show(url)
+  }
+
+  private func show(_ url: URL) {
     if let window {
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
@@ -258,6 +271,8 @@ final class WebLoginWindow: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     window = nil
-    WebWidgetModel.shared.reload()
+    Self.open[slotID] = nil
+    // The widget may have been removed meanwhile.
+    if SettingsStore.shared.settings.widget(slotID) != nil { WebWidgetModel.of(slotID).reload() }
   }
 }

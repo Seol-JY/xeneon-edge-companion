@@ -77,6 +77,43 @@ enum TelemetryDebug {
     line("  CPU avg \(temp(s.cpuTemperature))  max \(temp(s.cpuTemperatureMax))  GPU \(temp(s.gpuTemperature))")
     line("  fans \(s.fanRPMs.isEmpty ? "none" : s.fanRPMs.map { "\($0) rpm" }.joined(separator: ", "))  system power \(s.systemPowerWatts.map { String(format: "%.2f W", $0) } ?? "n/a")")
 
+    for z in s.zones { line("  zone \(z.kind.rawValue): avg \(temp(z.average))  hottest \(temp(z.hottest))") }
+    line("  adapter power \(s.adapterPowerWatts.map { "\($0) W" } ?? "n/a")")
+
+    line("== Memory pressure")
+    line("  shortage \(pct(m.shortage))  swap in \(rate(m.swapInPerSecond)) out \(rate(m.swapOutPerSecond))  compression \(opt(m.compressionRatio))x  GPU \(bytes(g.memoryInUse))")
+
+    line("== Disk operations")
+    line("  reads \(d.readsPerSecond)/s  writes \(d.writesPerSecond)/s  latency \(d.latency.map { "\($0) ms" } ?? "n/a")")
+    for v in hub.storage.volumes { line("  \(v.name): free \(bytes(v.free)) / \(bytes(v.total))  local \(v.isLocal)") }
+    if let smart = hub.storage.smart { line("  SMART \(smart)") } else { line("  SMART n/a") }
+
+    line("== Network interface")
+    line("  link \(n.linkSpeed.map { "\($0 / 1_000_000) Mbit/s" } ?? "n/a")  packets in \(n.packetsInPerSecond)/s out \(n.packetsOutPerSecond)/s  errors \(n.errors)  drops \(n.drops)")
+    let w = hub.wifi
+    line("  Wi-Fi on \(w.isOn)  signal \(opt(w.signal))  noise \(opt(w.noise))  rate \(opt(w.linkRate))  channel \(opt(w.channel)) \(w.band ?? "")")
+
+    line("== Chip")
+    for c in hub.chip.cpuClocks + [hub.chip.gpuClock].compactMap({ $0 }) {
+      line("  \(c.id): \(c.megahertz.map { "\(Int($0)) MHz" } ?? "n/a") of \(c.top.map { "\(Int($0))" } ?? "n/a")  running \(pct(c.busy))")
+    }
+    line("  watts CPU \(opt(hub.chip.cpuWatts))  GPU \(opt(hub.chip.gpuWatts))  Neural Engine \(opt(hub.chip.neuralWatts))  memory \(opt(hub.chip.memoryWatts))")
+
+    line("== Processes")
+    let q = hub.processes
+    line("  \(opt(q.processCount)) processes, \(opt(q.threadCount)) threads, \(q.totalWatts.map { String(format: "%.2f W", $0) } ?? "n/a") in this user's processes")
+    for (title, list) in [("cpu", q.byCPU), ("memory", q.byMemory), ("disk", q.byDisk), ("energy", q.byEnergy)] {
+      line("  by \(title): " + list.prefix(3).map { String(format: "%@ x%d %.0f%% %.0f MB %.0f KB/s %.2f W", $0.name as NSString, $0.processes, $0.cpu * 100, Double($0.memory) / 1e6, $0.disk / 1e3, $0.watts) }.joined(separator: " | "))
+    }
+
+    line("== Battery power")
+    let e = hub.batteryPower
+    line("  battery \(e.hasBattery)  \(opt(e.volts)) V  \(opt(e.amps)) A  \(opt(e.watts)) W  capacity \(opt(e.remainingCapacity)) / \(opt(e.fullCapacity)) / \(opt(e.designCapacity)) mAh  health \(opt(e.healthPercent))  cycles \(opt(e.cycleCount)) of \(opt(e.designCycles))")
+    line("  adapter \(e.adapterName ?? "-")  \(opt(e.adapterWatts)) W  \(opt(e.adapterVolts)) V  \(opt(e.adapterAmps)) A")
+
+    line("== Problem reports")
+    line("  last 24 h \(opt(hub.reports.today))  last 7 days \(hub.reports.weekTotal)  latest \(hub.reports.latest.map { "\($0.kind.rawValue) \($0.name ?? "")" } ?? "none")")
+
     line("== Bluetooth")
     if hub.bluetooth.devices.isEmpty { line("  no connected peripherals reporting battery") }
     for dev in hub.bluetooth.devices { line("  \(dev.name): \(dev.batteryPercent)%") }

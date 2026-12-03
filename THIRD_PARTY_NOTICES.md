@@ -7,7 +7,7 @@ license text are reproduced here as that license requires.
 | Project | Used for | Files |
 |---|---|---|
 | [exelban/stats](https://github.com/exelban/stats) | CPU, SMC, network, disk, battery and Bluetooth readers | `Sources/EdgeCompanion/Telemetry/*` |
-| [vladkens/macmon](https://github.com/vladkens/macmon) | SMC temperature key discovery on Apple Silicon | `Sources/EdgeCompanion/Telemetry/SensorsReader.swift` |
+| [vladkens/macmon](https://github.com/vladkens/macmon) | SMC temperature key discovery on Apple Silicon, chip clocks and energy from IOReport | `Sources/EdgeCompanion/Telemetry/SensorsReader.swift`, `Sources/EdgeCompanion/Telemetry/ChipReader.swift` |
 | [MonitorControl/MonitorControl](https://github.com/MonitorControl/MonitorControl) | DDC/CI over `IOAVService` on Apple Silicon | `Sources/EdgeCompanion/Display/DDCController.swift` |
 | [bwya77/DockAnchor](https://github.com/bwya77/DockAnchor) | Moving the Dock by replaying an edge push | `Sources/EdgeCompanion/Kiosk/DockRelocator.swift` |
 

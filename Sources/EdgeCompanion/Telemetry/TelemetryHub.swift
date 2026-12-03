@@ -4,6 +4,7 @@ import Observation
 /// The metric families a widget can subscribe to.
 enum MetricKind: Hashable, CaseIterable {
   case cpu, memory, gpu, network, disk, battery, sensors, bluetooth, system
+  case chip, processes, storage, wifi, batteryPower, reports
 }
 
 /// Entry point of the telemetry module.
@@ -24,6 +25,12 @@ enum MetricKind: Hashable, CaseIterable {
   let sensors = SensorsModel()
   let bluetooth = BluetoothModel()
   let system = SystemModel()
+  let chip = ChipModel()
+  let processes = ProcessModel()
+  let storage = StorageModel()
+  let wifi = WiFiModel()
+  let batteryPower = BatteryPowerModel()
+  let reports = ReportsModel()
 
   /// True pauses all sampling (Edge disconnected, display asleep, screen locked).
   /// Resuming discards stale deltas, so the first sample after a resume is only a baseline.
@@ -54,6 +61,12 @@ enum MetricKind: Hashable, CaseIterable {
       .sensors: SensorsReader(model: sensors),
       .bluetooth: BluetoothReader(model: bluetooth),
       .system: system,
+      .chip: ChipReader(model: chip),
+      .processes: ProcessReader(model: processes),
+      .storage: StorageReader(model: storage),
+      .wifi: WiFiReader(model: wifi),
+      .batteryPower: BatteryPowerReader(model: batteryPower),
+      .reports: ReportsReader(model: reports),
     ]
     engine = TelemetryEngine(readers: readers)
     eventReaders = [.battery: battery, .system: system]

@@ -26,10 +26,18 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- Ten machine monitors with dials, charts and bars. "System monitor" shows the whole Mac in one
+  widget, from 1×1 to the full panel. The others go deeper: temperature sensors, chip clocks, power
+  flow, memory pressure, storage and SSD health, network quality, app activity, battery detail and
+  diagnostics.
+- Each monitor has its own warning and critical limits. Past one, the whole widget flashes amber or
+  red and names the reading; a sound and a banner while another page is showing are optional.
+- Any widget can be placed as often as you like. Web pages, launchers, terminals, timers and photo or
+  video widgets each have their own settings and content.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A web page widget showing any address you set, with logins kept between launches.
-- Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
+- Photo and video widgets: a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
@@ -38,8 +46,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   and controls Discord's mute, deafen and leave.
 - Mac notifications on the Edge (optional): when a notification banner appears, the dashboard
   blurs and shows it large for about two seconds.
-- Widgets in 1×1, 2×1, 1×2 and 2×2 sizes, several dashboard pages, widgets with their own pages,
-  and a layout editor in Settings.
+- A grid of 8 columns by 2 rows per page, so up to sixteen 1×1 widgets; a widget can be up to
+  8 columns wide and 2 rows high. Several dashboard pages, widgets with their own pages, and a
+  layout editor in Settings.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -47,7 +56,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - The panel is recognized by its serial number; settings are applied again after reconnecting
   or waking from sleep.
 - Uses about 1–2% of one CPU core while the dashboard is visible, and stops sampling while the
-  Edge is asleep or unplugged.
+  Edge is asleep or unplugged. With the system monitor on screen it is about 4%. Monitors share their
+  readers, so more of them add little.
 - English and Korean UI.
 
 ## Widgets
@@ -91,6 +101,7 @@ Permissions requested on first launch:
 | Input Monitoring | Reading the touch controller |
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
+| Local Network | Pinging your router. Asked when a Network quality widget is set to ping the router |
 
 ## Usage
 
@@ -101,24 +112,35 @@ display mode, applies color presets and opens Settings.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
 - Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
-  size, move it to another page or remove it. "Empty space" tiles can be used for gaps.
-- Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
-  shows the same page in a window on the main display, for signing in with a keyboard; the widget
-  shares its cookies. Links that leave the page show a home button on the widget.
+  width and height, move it to another page or remove it. "Empty space" tiles can be used for gaps.
+  Sizes, widgets and pages without enough room are disabled. The settings below the layout are those
+  of the tile you clicked, and change only that widget. Removing a widget removes its settings.
+- Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
+  shows the same page in a window on the main display, for signing in with a keyboard; all web
+  page widgets share its cookies. Links that leave the page show a home button on the widget.
 - Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
-- Discord widget: works as is. To see members, open Settings → Dashboard → Discord → How to link.
+- Discord widget: works as is. To see members, click its tile in the widget layout and open How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
-- Terminal widget: add one from the layout editor and move it between pages like other widgets. Its height fills both rows; adjust its width and font in Settings → Dashboard → Terminal. The session stays alive when switching pages.
+- Monitors: click a monitor's tile in the widget layout to set a warning and a critical limit for each
+  reading, how long it has to stay past the limit, the sound and the banner. Coloured marks on the
+  gauges and dashed lines in the charts show the limits. Tap a flashing widget to silence it until its
+  level changes. Limits of CPU load, GPU load, system power, disk latency and single apps start
+  switched off. They are checked while the dashboard is visible, for the widgets on every page.
+  Readings a Mac doesn't report show "—" or are left out; on macOS 27 the chip no longer reports the
+  power of its CPU, Neural Engine and memory.
+- Network quality widget: it pings nothing until you pick the router or the internet (1.1.1.1).
+- Terminal widget: its height fills both rows; set its width (2–8 columns) and font size by clicking its tile in the widget layout. The session stays alive when switching pages.
 - Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
   all apply as they do on the Mac.
-- If tmux is installed, the terminal runs in its own tmux server and keeps running when the app
-  restarts. Attach from another terminal with `tmux -L edge attach -t edge`.
+- If tmux is installed, terminals run in their own tmux server and keep running when the app
+  restarts. Attach from another terminal with `tmux -L edge attach -t edge`; further terminals are
+  `edge-2`, `edge-3` and so on. A terminal that is removed and added again returns to its session.
 
 ### Claude Code and Codex usage
 
@@ -126,7 +148,7 @@ The usage widget shows the 5-hour and weekly limits of both tools. It does not r
 tokens.
 
 - Claude Code 2.1.80 and later pass rate-limit data to the configured status line command.
-  Settings → Dashboard → Usage limits → Connect registers EdgeCompanion as that command. It backs
+  Click the AI usage tile in Settings → Dashboard, then Connect, to register EdgeCompanion as that command. It backs
   up `~/.claude/settings.json` first and won't replace an existing status line. Only the
   percentages and reset times are stored. Claude Code's status line then shows `5h 12% · 7d 30%`.
 - For Codex, the app asks the Codex CLI's `app-server` (`account/rateLimits/read`); the CLI makes
@@ -156,14 +178,17 @@ MonitorControl.
   Their contents stay on this Mac.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
+- The machine monitors read everything on this Mac and send nothing, with one exception you turn on:
+  a Network quality widget can ping your router, or Cloudflare's 1.1.1.1, every 2 seconds. Of crash and
+  panic reports only the file names and dates are read. The name of your Wi-Fi network isn't read.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
 - Settings are stored in user defaults and logs in `~/Library/Logs/EdgeCompanion`.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
-- Some features use private macOS APIs (DDC through `IOAVService`, hiding the cursor from the
-  background). They are optional, and the app keeps working if they fail.
+- Some features use private macOS APIs (DDC through `IOAVService`, chip clocks through IOReport, hiding
+  the cursor from the background). They are optional, and the app keeps working if they fail.
 
 ## FAQ
 

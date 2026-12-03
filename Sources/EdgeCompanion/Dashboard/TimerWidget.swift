@@ -1,9 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Countdown timer that keeps running while the widget is off screen.
+/// One timer widget's countdown, which keeps running while the widget is off screen.
 final class TimerModel: ObservableObject {
-  static let shared = TimerModel()
+  @MainActor private static let instances = WidgetInstances<TimerModel>()
+  @MainActor static func of(_ slotID: UUID) -> TimerModel { instances.of(slotID) { TimerModel() } }
+  /// A removed widget's timer must not ring.
+  @MainActor static func keep(_ placed: Set<UUID>) { instances.keep(placed).forEach { $0.reset() } }
 
   enum Phase: Equatable { case idle, running, paused, finished }
 
@@ -103,7 +106,7 @@ final class TimerModel: ObservableObject {
 }
 
 struct TimerWidget: View {
-  @ObservedObject private var timer = TimerModel.shared
+  @ObservedObject var timer: TimerModel
 
   var body: some View {
     WidgetCard {
@@ -116,13 +119,14 @@ struct TimerWidget: View {
             .foregroundStyle(timeColor)
             .opacity(timer.phase == .finished && timer.blink ? 0.35 : 1)
             .lineLimit(1)
+            .minimumScaleFactor(0.6)   // an hour or more in a 1×1
           HStack(spacing: 12) {
             RoundButton(symbol: "arrow.counterclockwise", size: controls * 0.86) { timer.reset() }
             RoundButton(symbol: "minus", size: controls * 0.86) { timer.subtractMinute() }
               .opacity(timer.canSubtractMinute ? 1 : 0.35)
               .disabled(!timer.canSubtractMinute)
             RoundButton(symbol: "plus", size: controls * 0.86) { timer.addMinute() }
-            playButton(height: controls)
+            playButton(height: controls, labeled: geo.size.width >= 330)
           }
         }
         .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
@@ -130,7 +134,7 @@ struct TimerWidget: View {
     }
   }
 
-  private func playButton(height: CGFloat) -> some View {
+  private func playButton(height: CGFloat, labeled: Bool) -> some View {
     let running = timer.phase == .running
     return Button {
       switch timer.phase {
@@ -139,13 +143,20 @@ struct TimerWidget: View {
       default: timer.resume()
       }
     } label: {
-      Label(running ? tr("일시정지", "Pause") : tr("시작", "Start"), systemImage: running ? "pause.fill" : "play.fill")
-        .font(Theme.text(16, weight: .semibold))
-        .foregroundStyle(running ? Theme.textPrimary : Theme.background)
-        .padding(.horizontal, 20)
-        .frame(height: height)
-        .background(Capsule().fill(running ? Color.white.opacity(0.1) : accent))
-        .contentShape(Capsule())
+      Group {
+        if labeled {
+          Label(running ? tr("일시정지", "Pause") : tr("시작", "Start"), systemImage: running ? "pause.fill" : "play.fill")
+            .padding(.horizontal, 20)
+        } else {
+          Image(systemName: running ? "pause.fill" : "play.fill")
+            .frame(width: 76)
+        }
+      }
+      .font(Theme.text(16, weight: .semibold))
+      .foregroundStyle(running ? Theme.textPrimary : Theme.background)
+      .frame(height: height)
+      .background(Capsule().fill(running ? Color.white.opacity(0.1) : accent))
+      .contentShape(Capsule())
     }
     .buttonStyle(PressableStyle())
   }

@@ -63,6 +63,16 @@ enum MemoryPressure: String, Equatable { case normal, warning, critical }
   var usage: Double { total > 0 ? Double(used) / Double(total) : 0 }
   /// Last 120 used fractions (2 s apart).
   var history: [Double] = []
+  /// How short of memory the kernel considers the Mac, 0...1: what it can't hand out any more.
+  var shortage: Double?
+  /// Bytes per second moved from and to the swap file.
+  var swapInPerSecond: Double = 0
+  var swapOutPerSecond: Double = 0
+  /// How many bytes one byte of compressed memory holds.
+  var compressionRatio: Double?
+  /// Last 120 samples (2 s apart).
+  var historyShortage: [Double] = []
+  var historySwap: [Double] = []
 }
 
 // MARK: GPU
@@ -74,6 +84,8 @@ enum MemoryPressure: String, Equatable { case normal, warning, critical }
   var tilerUtilization: Double?
   /// Last 120 utilization samples (2 s apart).
   var history: [Double] = []
+  /// System memory the GPU is using, bytes.
+  var memoryInUse: UInt64?
 }
 
 // MARK: Network
@@ -94,6 +106,13 @@ enum MemoryPressure: String, Equatable { case normal, warning, critical }
   /// Last 120 rates (bytes/s, 1 s apart).
   var historyIn: [Double] = []
   var historyOut: [Double] = []
+  var packetsInPerSecond: Double = 0
+  var packetsOutPerSecond: Double = 0
+  /// Errors and dropped packets on the interface since boot.
+  var errors: UInt64 = 0
+  var drops: UInt64 = 0
+  /// What the interface negotiated, bits per second.
+  var linkSpeed: UInt64?
 }
 
 // MARK: Disk
@@ -110,6 +129,14 @@ enum MemoryPressure: String, Equatable { case normal, warning, critical }
   var volumeName: String?
   var freeBytes: UInt64?
   var totalBytes: UInt64?
+  /// Operations per second.
+  var readsPerSecond: Double = 0
+  var writesPerSecond: Double = 0
+  /// Average time of the last interval's operations, milliseconds; nil without any.
+  var latency: Double?
+  /// Last 120 operation rates and latencies (2 s apart; a quiet interval counts as 0 ms).
+  var historyOperations: [Double] = []
+  var historyLatency: [Double] = []
 }
 
 // MARK: Battery
@@ -147,6 +174,11 @@ enum MemoryPressure: String, Equatable { case normal, warning, critical }
   /// Last samples (one per sensor read, ~5 s) of the CPU average temperature and system power.
   var cpuTemperatureHistory: [Double] = []
   var powerHistory: [Double] = []
+  /// SMC PDTR (power coming in from the adapter), watts.
+  var adapterPowerWatts: Double?
+  /// The same sensors by the part of the Mac they sit in, with the other zones macOS reports.
+  var zones: [ThermalZone] = []
+  var gpuTemperatureHistory: [Double] = []
   /// Number of temperature keys discovered (diagnostics).
   var cpuSensorCount: Int = 0
   var gpuSensorCount: Int = 0
