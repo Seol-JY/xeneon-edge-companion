@@ -117,4 +117,12 @@ public enum GridLayout {
     if start < sizes.count { pages.append(start ..< sizes.count) }
     return pages
   }
+
+  /// Where a group of widgets goes when added to a page holding `existing`: all on that page when
+  /// they fit on it together, otherwise together on new pages. An empty page takes the first run.
+  public static func spread(_ sizes: [WidgetSize], onto existing: [WidgetSize]) -> (here: Range<Int>, newPages: [Range<Int>]) {
+    if pack(existing + sizes) != nil { return (sizes.indices, []) }
+    let runs = paginate(sizes)
+    return existing.isEmpty ? (runs[0], Array(runs.dropFirst())) : (0 ..< 0, runs)
+  }
 }

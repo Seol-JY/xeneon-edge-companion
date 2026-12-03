@@ -8,6 +8,8 @@ struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
   @State private var selected: UUID?
+  /// Whether the list of widgets to add is open.
+  @State private var picking = false
 
   private var pages: [DashboardPage] { store.settings.pages }
   private var page: DashboardPage? { pages.indices.contains(pageIndex) ? pages[pageIndex] : nil }
@@ -37,14 +39,10 @@ struct LayoutEditor: View {
           .font(.caption).foregroundStyle(.secondary)
       }
 
-      Menu(tr("위젯 추가", "Add widget")) {
-        ForEach(availableKinds) { kind in
-          Button(kind.title) { add(kind) }
-            .disabled(startingSize(kind) == nil)
+      Button(tr("위젯 추가…", "Add widget…")) { picking = true }
+        .sheet(isPresented: $picking) {
+          WidgetPicker(placed: placedKinds, fits: { startingSize($0) != nil }, add: add, newPages: newPages, addAll: addAll)
         }
-      }
-      .disabled(availableKinds.isEmpty)
-      .fixedSize()
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
     // Removing a media widget frees its copied file.
@@ -183,9 +181,9 @@ struct LayoutEditor: View {
 
   // MARK: Edits
 
-  private var availableKinds: [WidgetKind] {
-    let used = Set(pages.flatMap { $0.slots.map(\.kind) })
-    return WidgetKind.allCases.filter { $0.isAvailable && ($0.allowsMultiple || !used.contains($0)) }
+  /// Kinds on any page that can't be placed again.
+  private var placedKinds: Set<WidgetKind> {
+    Set(pages.flatMap { $0.slots.map(\.kind) }.filter { !$0.allowsMultiple })
   }
 
   private func updatePage(_ change: (inout DashboardPage) -> Void) {
@@ -209,6 +207,26 @@ struct LayoutEditor: View {
     let slot = WidgetSlot(kind: kind, size: size)
     updatePage { $0.slots.append(slot) }
     selected = slot.id
+  }
+
+  private func spread(_ kinds: [WidgetKind]) -> (here: Range<Int>, newPages: [Range<Int>]) {
+    EdgeCore.GridLayout.spread(kinds.map(\.initialSize), onto: page?.slots.map(\.size) ?? [])
+  }
+
+  /// How many pages adding all of `kinds` would create.
+  private func newPages(_ kinds: [WidgetKind]) -> Int { spread(kinds).newPages.count }
+
+  /// Adds one widget of each kind at its usual size and turns to the first; new pages go last.
+  private func addAll(_ kinds: [WidgetKind]) {
+    guard page != nil else { return }
+    let spread = spread(kinds)
+    let slots = kinds.map { WidgetSlot(kind: $0, size: $0.initialSize) }
+    var all = pages
+    all[pageIndex].slots += slots[spread.here]
+    all += spread.newPages.map { DashboardPage(slots: Array(slots[$0])) }
+    if spread.here.isEmpty { pageIndex = pages.count }
+    store.settings.pages = all
+    selected = slots.first?.id
   }
 
   private func remove(_ id: UUID) {

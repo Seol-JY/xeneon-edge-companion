@@ -104,6 +104,10 @@ display mode, applies color presets and opens Settings.
 - Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
   width and height, move it to another page or remove it. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.
+- "Add widget…" lists the widgets by family: Monitors, Time & date, Photos & video, Music & sound, Web
+  pages, Social, Developer, Mac controls and Layout. Pick a family, or search all of them by name or by
+  what a widget shows. "Add all" beside a family adds one of each of its widgets that isn't placed yet:
+  to the current page if they fit on it together, otherwise to a new page at the end.
 - Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; the widget
   shares its cookies. Links that leave the page show a home button on the widget.

@@ -313,6 +313,25 @@ import Testing
     #expect(GridLayout.paginate([.small, size(8, 2), .small]) == [0 ..< 1, 1 ..< 2, 2 ..< 3])
   }
 
+  @Test func aGroupThatFitsStaysOnThePage() {
+    let spread = GridLayout.spread([.small, .wide], onto: [size(6, 2)])
+    #expect(spread.here == 0 ..< 2 && spread.newPages == [])
+  }
+
+  @Test func aGroupWithoutRoomGoesToNewPagesTogether() {
+    let spread = GridLayout.spread([.small, .small, .small], onto: [size(7, 2)])
+    #expect(spread.here.isEmpty && spread.newPages == [0 ..< 3])
+    let long = GridLayout.spread(Array(repeating: .small, count: 20), onto: [.small])
+    #expect(long.here.isEmpty && long.newPages == [0 ..< 16, 16 ..< 20])
+  }
+
+  @Test func anEmptyPageIsFilledBeforeNewOnes() {
+    let spread = GridLayout.spread(Array(repeating: .small, count: 20), onto: [])
+    #expect(spread.here == 0 ..< 16 && spread.newPages == [16 ..< 20])
+    let none = GridLayout.spread([], onto: [])
+    #expect(none.here.isEmpty && none.newPages == [])
+  }
+
   @Test func cellsAreEqualAndCoverThePage() {
     let cells = GridLayout.Cells(in: CGSize(width: 2532, height: 692), gap: 12)
     #expect(cells.width == 306 && cells.height == 340)
