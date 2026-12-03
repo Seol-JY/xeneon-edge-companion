@@ -5,10 +5,13 @@ import SwiftUI
 /// one right away.
 struct ThemeSection: View {
   @Binding var selection: DashboardTheme.ID
+  /// `AppSettings.cardOpacities`
+  @Binding var opacities: [String: Double]
   @State private var family: DashboardTheme.Family
 
-  init(selection: Binding<DashboardTheme.ID>) {
+  init(selection: Binding<DashboardTheme.ID>, opacities: Binding<[String: Double]>) {
     _selection = selection
+    _opacities = opacities
     _family = State(initialValue: DashboardTheme.family(of: selection.wrappedValue))
   }
 
@@ -21,12 +24,17 @@ struct ThemeSection: View {
       .labelsHidden()
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 12) {
         ForEach(family.themes) { theme in
-          ThemeTile(palette: ThemePalette(theme), isSelected: theme.id == selection) { selection = theme.id }
+          ThemeTile(palette: ThemePalette(theme), opacity: opacities[theme.id.rawValue] ?? theme.cardOpacity, isSelected: theme.id == selection) {
+            selection = theme.id
+          }
         }
       }
       .padding(.vertical, 4)
       LabeledContent(tr("사용 중", "In use"), value: "\(DashboardTheme.family(of: selection).title) · \(selection.title)")
-      Text(tr("배경, 위젯과 터미널 색, 글자, 카드 모양이 함께 바뀌어요.", "Sets the background, the widget and terminal colors, the text and the card style."))
+      TransparencyRow(opacity: opacities[selection.rawValue] ?? DashboardTheme.theme(selection).cardOpacity,
+                      isChanged: opacities[selection.rawValue] != nil, reset: tr("기본값", "Default")) { opacities[selection.rawValue] = $0 }
+      Text(tr("테마는 배경, 위젯과 터미널 색, 글자, 카드의 테두리와 모양을 함께 바꿔요. 투명도는 테마마다 따로 기억하고, 위젯 하나만 바꾸려면 대시보드 탭에서 그 위젯을 누르세요.",
+              "A theme sets the background, the widget and terminal colors, the text and the widgets' borders. Transparency is kept for each theme; to change one widget only, click it on the Dashboard tab."))
         .font(.caption).foregroundStyle(.secondary)
     } header: {
       Text(tr("대시보드 테마", "Dashboard theme"))
@@ -34,8 +42,25 @@ struct ThemeSection: View {
   }
 }
 
+/// A slider from solid to clear. Settings keep the opposite, how opaque a card is, and nil for "not set".
+struct TransparencyRow: View {
+  let opacity: Double
+  let isChanged: Bool
+  let reset: String
+  let set: (Double?) -> Void
+
+  var body: some View {
+    LabeledContent(tr("투명도", "Transparency")) {
+      Slider(value: Binding(get: { 1 - opacity }, set: { set(1 - ($0 * 100).rounded() / 100) }), in: 0 ... 1).frame(width: 260)
+      Text(Format.percent(1 - opacity)).monospacedDigit().frame(width: 48)
+      Button(reset) { set(nil) }.disabled(!isChanged)
+    }
+  }
+}
+
 private struct ThemeTile: View {
   let palette: ThemePalette
+  let opacity: Double
   let isSelected: Bool
   let select: () -> Void
 
@@ -43,7 +68,7 @@ private struct ThemeTile: View {
     let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
     Button(action: select) {
       VStack(spacing: 6) {
-        ThemePreview(palette: palette)
+        ThemePreview(palette: palette, opacity: opacity)
           .frame(height: 66)
           .clipShape(shape)
           .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
@@ -64,13 +89,14 @@ private struct ThemeTile: View {
 /// A clock, a gauge and a few bars in the theme's own colours over its background.
 private struct ThemePreview: View {
   let palette: ThemePalette
+  let opacity: Double
 
   var body: some View {
     HStack(spacing: 4) {
       card {
         VStack(alignment: .leading, spacing: 3) {
           Text(verbatim: "10:08")
-            .font(.system(size: 9, weight: .bold, design: palette.theme.numberStyle == .rounded ? .rounded : .default))
+            .font(.system(size: 8, weight: .bold, design: palette.theme.numberStyle == .rounded ? .rounded : .default))
             .foregroundStyle(palette.textPrimary)
             .lineLimit(1)
             .fixedSize()
@@ -105,11 +131,15 @@ private struct ThemePreview: View {
   }
 
   private func card(@ViewBuilder _ content: () -> some View) -> some View {
-    // The panel's radius, scaled down to the preview's cards.
-    let shape = RoundedRectangle(cornerRadius: palette.theme.cornerRadius * 0.36, style: .continuous)
+    // The panel's frame, scaled down to the preview's cards.
+    let scale = 0.4, frame = palette.frame
     return content()
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(shape.fill(palette.card))
-      .overlay(shape.strokeBorder(palette.cardBorder, lineWidth: 1))
+      .background {
+        CardShadow(frame: frame, scale: scale)
+        CardShape(frame.corners, scale: scale).fill(palette.surface.opacity(opacity))
+        CardFinish(frame: frame, scale: scale)
+      }
+      .overlay(CardEdge(frame: frame, scale: scale))
   }
 }

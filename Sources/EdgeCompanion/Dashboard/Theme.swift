@@ -9,10 +9,13 @@ enum Theme {
 
   /// The colour behind the widgets; `ThemeBackground` draws the theme's full background.
   static var background: Color { palette.background }
-  /// Card fill, see-through in themes with a background image.
-  static var card: Color { palette.card }
-  /// The card's colour made opaque, for anything drawn over other content.
+  /// The cards' colour, opaque. `CardSurface` fills a card with it, as see-through as it should be.
   static var surface: Color { palette.surface }
+  /// How opaque the theme makes its cards.
+  static var cardOpacity: Double { palette.theme.cardOpacity }
+  static var cardFrame: CardFrame { palette.frame }
+  static var cardShape: CardShape { CardShape(palette.frame.corners) }
+  /// For faint lines within a card; `CardEdge` draws the theme's own border.
   static var cardBorder: Color { palette.cardBorder }
   /// White on dark themes, near black on light ones. Use `ink.opacity(…)`, not white, for tiles,
   /// buttons and placeholders.
@@ -45,7 +48,6 @@ enum Theme {
 
   static var isLight: Bool { palette.theme.isLight }
   static var colorScheme: ColorScheme { isLight ? .light : .dark }
-  static var cornerRadius: CGFloat { palette.theme.cornerRadius }
 
   // The layout doesn't change with the theme.
   static let gap: CGFloat = 12
@@ -68,7 +70,8 @@ enum Theme {
   }
 }
 
-/// Card chrome shared by every widget. No title: each widget's content says what it is.
+/// The card under a widget's content; `PageGrid` draws the theme's shadow and border around it. No
+/// title: each widget's content says what it is.
 struct WidgetCard<Content: View, Backdrop: View>: View {
   private let content: Content
   private let backdrop: Backdrop
@@ -78,7 +81,7 @@ struct WidgetCard<Content: View, Backdrop: View>: View {
     self.backdrop = EmptyView()
   }
 
-  /// `backdrop` fills the card behind the content, clipped to its rounded shape.
+  /// `backdrop` fills the card behind the content, clipped to its outline.
   init(@ViewBuilder backdrop: () -> Backdrop, @ViewBuilder content: () -> Content) {
     self.content = content()
     self.backdrop = backdrop()
@@ -87,19 +90,10 @@ struct WidgetCard<Content: View, Backdrop: View>: View {
   var body: some View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .padding(18)
+      .padding(CardFrame.contentPadding)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(
-        ZStack {
-          Theme.card
-          backdrop
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-          .strokeBorder(Theme.cardBorder, lineWidth: 1)
-      )
+      .modifier(TextHalo())
+      .background(CardSurface { backdrop })
   }
 }
 

@@ -9,21 +9,23 @@ import SwiftUI
   static let shared = ThemeStore()
 
   private(set) var palette = ThemePalette(.theme(.midnight))
+  /// How opaque the user made this theme's cards; nil leaves it to the theme.
+  private(set) var cardOpacity: Double?
 
-  func select(_ id: DashboardTheme.ID) {
-    guard id != palette.theme.id else { return }
-    palette = ThemePalette(.theme(id))
+  func apply(_ settings: AppSettings) {
+    if settings.theme != palette.theme.id { palette = ThemePalette(.theme(settings.theme)) }
+    if settings.themeOpacity != cardOpacity { cardOpacity = settings.themeOpacity }
   }
 }
 
 /// A theme's colours as SwiftUI colours, made once per theme.
 struct ThemePalette {
   let theme: DashboardTheme
+  let frame: CardFrame
 
   let background: Color
   let gradient: [Color]
   let surface: Color
-  let card: Color
   let cardBorder: Color
   let ink: Color
   let track: Color
@@ -51,10 +53,10 @@ struct ThemePalette {
 
   init(_ theme: DashboardTheme) {
     self.theme = theme
+    frame = theme.frame
     background = Color(theme.background)
     gradient = theme.gradient.map { Color($0) }
     surface = Color(theme.surface)
-    card = Color(theme.surface.opacity(theme.cardOpacity))
     cardBorder = Color(theme.cardBorder)
     ink = Color(theme.ink)
     track = Color(theme.ink.opacity(theme.isLight ? 0.12 : 0.08))

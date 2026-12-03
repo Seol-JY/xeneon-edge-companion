@@ -192,7 +192,7 @@ private struct ColorTab: View {
 
   var body: some View {
     Form {
-      ThemeSection(selection: $store.settings.theme)
+      ThemeSection(selection: $store.settings.theme, opacities: $store.settings.cardOpacities)
       if let d = model.edgeState.display {
         Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
           LabeledContent(tr("현재 패널 값", "Panel now"), value: panelText)
@@ -350,6 +350,9 @@ private struct DashboardTab: View {
 }
 
 extension WidgetKind {
+  /// Whether the widget shows the theme's card; a web page covers all of it.
+  var hasCardBackground: Bool { self != .spacer && self != .web }
+
   var title: String {
     switch self {
     case .terminal: return tr("터미널", "Terminal")

@@ -42,7 +42,7 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   and a layout editor in Settings.
 - 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
   Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
-  terminal colors and card style.
+  terminal colors and widget borders. Transparency is adjustable per theme and per widget.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -147,6 +147,17 @@ the Edge to be connected. Midnight (Essentials) is the default. Light themes als
 widget and notifications to their light appearance; a program in the terminal that assumes a dark
 background needs its own light color scheme there.
 
+Every theme frames the widgets in its own way: thin lines in Essentials, leaf-shaped corners, ice and
+snow in Nature and Sky, instrument bezels, circuit pads and screws in Technology, neon and cut corners
+in Futuristic, bevels, rivets, gold inlays and stitching in Materials. Frames never change a widget's
+size.
+
+The Transparency slider below the themes goes from solid to clear and is remembered for each theme;
+Default returns to the theme's own value. To change one widget only, click it in the widget layout in
+Settings → Dashboard; that value stays in every theme until you choose Same as theme. A card made
+clearer than the theme's own puts a soft halo behind its text. The terminal stays solid until you change
+the transparency, and a web page covers its whole card.
+
 | Family | Themes (☀︎ = light) |
 |---|---|
 | Essentials | Midnight, Graphite, Daylight ☀︎, Slate, Navy, Onyx, Espresso, Burgundy, Porcelain ☀︎, Linen ☀︎ |
@@ -220,7 +231,8 @@ scripts/                Build, signing and test scripts
 
 The theme families are in `Sources/EdgeCore/ThemeCatalog.swift`. Most themes are a short recipe of key
 colors, from which `ThemeRecipe.swift` derives the rest; the tests check that text and colors have
-enough contrast, also over the images. The images (`Resources/Themes`) are drawn by the code in
+enough contrast, also over the images. `ThemeFrames.swift` describes each theme's frame, and
+`CardChrome.swift` draws it. The images (`Resources/Themes`) are drawn by the code in
 `scripts/theme-backgrounds`. Widgets take every color from `Theme`, so they follow the selected theme.
 
 ```sh

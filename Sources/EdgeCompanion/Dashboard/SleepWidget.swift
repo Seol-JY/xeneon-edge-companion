@@ -167,7 +167,7 @@ struct SleepWidget: View {
 
   /// Covers the whole card; a tap sleeps, otherwise it drops back after a few seconds.
   private var sleepPanel: some View {
-    let shape = RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+    let shape = Theme.cardShape
     return Button {
       disarm(animated: false)
       awake.sleepNow()
