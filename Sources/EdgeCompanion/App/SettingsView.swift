@@ -192,6 +192,7 @@ private struct ColorTab: View {
 
   var body: some View {
     Form {
+      ThemeSection(selection: $store.settings.theme, opacities: $store.settings.cardOpacities)
       if let d = model.edgeState.display {
         Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
           LabeledContent(tr("현재 패널 값", "Panel now"), value: panelText)
@@ -221,7 +222,9 @@ private struct ColorTab: View {
           ))
         }
       } else {
-        Text(tr("XENEON EDGE가 연결되면 조절할 수 있어요.", "Available when the XENEON EDGE is connected.")).foregroundStyle(.secondary)
+        Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
+          Text(tr("XENEON EDGE가 연결되면 조절할 수 있어요.", "Available when the XENEON EDGE is connected.")).foregroundStyle(.secondary)
+        }
       }
     }
     .formStyle(.grouped)
@@ -347,6 +350,9 @@ private struct DashboardTab: View {
 }
 
 extension WidgetKind {
+  /// Whether the widget shows the theme's card; a web page covers all of it.
+  var hasCardBackground: Bool { self != .spacer && self != .web }
+
   var title: String {
     switch self {
     case .terminal: return tr("터미널", "Terminal")

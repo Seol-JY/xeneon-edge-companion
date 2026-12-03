@@ -153,7 +153,7 @@ struct DiscordWidget: View {
                 .frame(width: avatar)
             } else if index == shown.count, extra > 0 {
               VStack(spacing: 8) {
-                Circle().fill(Color.white.opacity(0.08))
+                Circle().fill(Theme.ink.opacity(0.08))
                   .frame(width: avatar, height: avatar)
                   .overlay(Text("+\(extra)").font(Theme.number(avatar * 0.32, weight: .bold)).foregroundStyle(Theme.textSecondary))
                 Text(" ").font(Theme.text(13))
@@ -218,7 +218,7 @@ private struct AvatarBubble: View {
         if let image {
           Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
         } else {
-          Color.white.opacity(0.1)
+          Theme.ink.opacity(0.1)
           Text(member.name.prefix(1).uppercased())
             .font(Theme.text(size * 0.4, weight: .bold))
             .foregroundStyle(Theme.textSecondary)
@@ -237,7 +237,7 @@ private struct AvatarBubble: View {
             .foregroundStyle(.white)
             .frame(width: size * 0.36, height: size * 0.36)
             .background(Circle().fill(Theme.critical))
-            .overlay(Circle().strokeBorder(Theme.card, lineWidth: 2))
+            .overlay(Circle().strokeBorder(Theme.surface, lineWidth: 2))
         }
       }
       .animation(.easeOut(duration: 0.15), value: speaking)
@@ -266,7 +266,7 @@ private struct CallButton: View {
         .font(.system(size: size * 0.38, weight: .semibold))
         .foregroundStyle(alert ? Color.white : glyph)
         .frame(width: size, height: size)
-        .background(Circle().fill(alert ? Theme.critical : Color.white.opacity(0.08)))
+        .background(Circle().fill(alert ? Theme.critical : Theme.ink.opacity(0.08)))
         .contentShape(Circle())
     }
     .buttonStyle(PressableStyle())

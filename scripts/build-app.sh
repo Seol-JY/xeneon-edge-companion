@@ -23,6 +23,7 @@ cp "$BIN" "$APP/Contents/MacOS/$APP_NAME"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/" 2>/dev/null || true
 cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
+cp -R Resources/Themes "$APP/Contents/Resources/Themes"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

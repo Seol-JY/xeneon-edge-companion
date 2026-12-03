@@ -87,7 +87,7 @@ struct DiscordVoiceDevicesPage: View {
       }
       .padding(.horizontal, 12)
       .frame(height: height)
-      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.04)))
+      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.ink.opacity(0.04)))
       .contentShape(Rectangle())
     }
     .buttonStyle(PressableStyle())
@@ -122,7 +122,7 @@ struct DiscordVoiceDevicesPage: View {
             .foregroundStyle(selected ? tint : Theme.textPrimary)
             .padding(.horizontal, 12).padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(selected ? 0.08 : 0.04)))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.ink.opacity(selected ? 0.08 : 0.04)))
             .contentShape(Rectangle())
           }
           .buttonStyle(PressableStyle())

@@ -71,8 +71,6 @@ struct SleepWidget: View {
   @State private var disarmWork: DispatchWorkItem?
   @State private var frame: CGRect = .zero
 
-  private static let night = Color(red: 0.36, green: 0.40, blue: 0.90)
-
   var body: some View {
     WidgetCard {
       GeometryReader { geo in
@@ -141,12 +139,12 @@ struct SleepWidget: View {
     } label: {
       Text(tr("\(choice / 60)시간", "\(choice / 60)h"))
         .font(Theme.text(14, weight: .semibold))
-        .foregroundStyle(active ? Theme.background : Theme.textPrimary)
+        .foregroundStyle(active ? Theme.onAccent : Theme.textPrimary)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .background(Capsule().fill(active ? Theme.memory : Color.white.opacity(0.08)))
+        .background(Capsule().fill(active ? Theme.memory : Theme.ink.opacity(0.08)))
         .contentShape(Capsule())
     }
     .buttonStyle(PressableStyle())
@@ -169,7 +167,7 @@ struct SleepWidget: View {
 
   /// Covers the whole card; a tap sleeps, otherwise it drops back after a few seconds.
   private var sleepPanel: some View {
-    let shape = RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+    let shape = Theme.cardShape
     return Button {
       disarm(animated: false)
       awake.sleepNow()
@@ -182,7 +180,7 @@ struct SleepWidget: View {
       }
       .foregroundStyle(Color.white)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(shape.fill(Self.night))
+      .background(shape.fill(Theme.sleep))
       .contentShape(shape)
     }
     .buttonStyle(PressableStyle())
