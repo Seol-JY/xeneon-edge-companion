@@ -26,10 +26,12 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- Any widget can be placed as often as you like. Web pages, launchers, terminals, timers and photo or
+  video widgets each have their own settings and content.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A web page widget showing any address you set, with logins kept between launches.
-- Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
+- Photo and video widgets: a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
@@ -103,24 +105,26 @@ display mode, applies color presets and opens Settings.
   pages; swipe on the widget or tap a dot.
 - Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
   width and height, move it to another page or remove it. "Empty space" tiles can be used for gaps.
-  Sizes, widgets and pages without enough room are disabled.
-- Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
-  shows the same page in a window on the main display, for signing in with a keyboard; the widget
-  shares its cookies. Links that leave the page show a home button on the widget.
+  Sizes, widgets and pages without enough room are disabled. The settings below the layout are those
+  of the tile you clicked, and change only that widget. Removing a widget removes its settings.
+- Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
+  shows the same page in a window on the main display, for signing in with a keyboard; all web
+  page widgets share its cookies. Links that leave the page show a home button on the widget.
 - Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
-- Discord widget: works as is. To see members, open Settings → Dashboard → Discord → How to link.
+- Discord widget: works as is. To see members, click its tile in the widget layout and open How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
-- Terminal widget: add one from the layout editor and move it between pages like other widgets. Its height fills both rows; set its width (2–8 columns) in the layout editor and its font in Settings → Dashboard → Terminal. The session stays alive when switching pages.
+- Terminal widget: its height fills both rows; set its width (2–8 columns) and font size by clicking its tile in the widget layout. The session stays alive when switching pages.
 - Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
   all apply as they do on the Mac.
-- If tmux is installed, the terminal runs in its own tmux server and keeps running when the app
-  restarts. Attach from another terminal with `tmux -L edge attach -t edge`.
+- If tmux is installed, terminals run in their own tmux server and keep running when the app
+  restarts. Attach from another terminal with `tmux -L edge attach -t edge`; further terminals are
+  `edge-2`, `edge-3` and so on. A terminal that is removed and added again returns to its session.
 
 ### Claude Code and Codex usage
 
@@ -128,7 +132,7 @@ The usage widget shows the 5-hour and weekly limits of both tools. It does not r
 tokens.
 
 - Claude Code 2.1.80 and later pass rate-limit data to the configured status line command.
-  Settings → Dashboard → Usage limits → Connect registers EdgeCompanion as that command. It backs
+  Click the AI usage tile in Settings → Dashboard, then Connect, to register EdgeCompanion as that command. It backs
   up `~/.claude/settings.json` first and won't replace an existing status line. Only the
   percentages and reset times are stored. Claude Code's status line then shows `5h 12% · 7d 30%`.
 - For Codex, the app asks the Codex CLI's `app-server` (`account/rateLimits/read`); the CLI makes

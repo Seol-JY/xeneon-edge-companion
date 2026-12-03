@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
-  @State private var selected: UUID?
+  /// The widget whose size and settings are shown.
+  @Binding var selected: UUID?
 
   private var pages: [DashboardPage] { store.settings.pages }
   private var page: DashboardPage? { pages.indices.contains(pageIndex) ? pages[pageIndex] : nil }
@@ -31,22 +32,22 @@ struct LayoutEditor: View {
         .frame(height: 158)
 
       if let slot = selectedSlot {
-        selectionControls(slot)
+        sizeControls(slot)
       } else {
-        Text(tr("위젯을 끌어서 순서를 바꾸고, 눌러서 크기를 고를 수 있어요.", "Drag widgets to reorder; click one to resize or move it."))
+        Text(tr("위젯을 끌어서 순서를 바꾸고, 눌러서 크기와 설정을 바꿀 수 있어요.", "Drag widgets to reorder; click one to change its size and settings."))
           .font(.caption).foregroundStyle(.secondary)
       }
 
       Menu(tr("위젯 추가", "Add widget")) {
-        ForEach(availableKinds) { kind in
+        ForEach(WidgetKind.allCases.filter(\.isAvailable)) { kind in
           Button(kind.title) { add(kind) }
             .disabled(startingSize(kind) == nil)
         }
       }
-      .disabled(availableKinds.isEmpty)
       .fixedSize()
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
+    .onChange(of: pageIndex) { _, _ in if selectedSlot == nil { selected = nil } }
     // Removing a media widget frees its copied file.
     .onChange(of: pages) { _, _ in MediaLibrary.prune() }
   }
@@ -112,35 +113,6 @@ struct LayoutEditor: View {
     return page.slots.first { $0.id == selected }
   }
 
-  private func selectionControls(_ slot: WidgetSlot) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      sizeControls(slot)
-      if slot.kind == .media { mediaControls(slot) }
-    }
-  }
-
-  private func mediaControls(_ slot: WidgetSlot) -> some View {
-    let key = slot.id.uuidString
-    let item = store.settings.mediaItems[key]
-    return HStack(spacing: 10) {
-      Image(systemName: "photo").foregroundStyle(.secondary)
-      Text(item?.originalName ?? tr("파일 없음", "No file")).lineLimit(1).truncationMode(.middle)
-      Button(tr("파일 선택…", "Choose file…")) { MediaLibrary.choose(for: slot.id) }
-      if item != nil {
-        Picker(tr("맞춤", "Fit"), selection: Binding(
-          get: { store.settings.mediaItems[key]?.fill ?? true },
-          set: { store.settings.mediaItems[key]?.fill = $0 })) {
-          Text(tr("채우기", "Fill")).tag(true)
-          Text(tr("맞추기", "Fit")).tag(false)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(width: 140)
-      }
-      Spacer()
-    }
-  }
-
   private func sizeControls(_ slot: WidgetSlot) -> some View {
     HStack(spacing: 10) {
       Text(slot.kind.title).font(.headline)
@@ -183,11 +155,6 @@ struct LayoutEditor: View {
 
   // MARK: Edits
 
-  private var availableKinds: [WidgetKind] {
-    let used = Set(pages.flatMap { $0.slots.map(\.kind) })
-    return WidgetKind.allCases.filter { $0.isAvailable && ($0.allowsMultiple || !used.contains($0)) }
-  }
-
   private func updatePage(_ change: (inout DashboardPage) -> Void) {
     guard pages.indices.contains(pageIndex) else { return }
     var all = store.settings.pages
@@ -206,9 +173,7 @@ struct LayoutEditor: View {
 
   private func add(_ kind: WidgetKind) {
     guard let size = startingSize(kind) else { return }
-    let slot = WidgetSlot(kind: kind, size: size)
-    updatePage { $0.slots.append(slot) }
-    selected = slot.id
+    selected = store.settings.addWidget(kind, size: size, toPage: pageIndex)
   }
 
   private func remove(_ id: UUID) {

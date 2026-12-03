@@ -15,10 +15,9 @@ struct DashboardSwipe {
   var start: CGPoint
 }
 
-/// Swipeable dashboard pages, including an optional full-height terminal widget.
+/// Swipeable dashboard pages.
 struct DashboardView: View {
   @ObservedObject var store: SettingsStore
-  @ObservedObject var terminal: TerminalSession
   @State private var page = 0
   @State private var forward = true
   /// The page dots appear only briefly after a page change, so they never sit over content.
@@ -33,8 +32,6 @@ struct DashboardView: View {
     .overlay { NotificationOverlay() }
     .background(Theme.background)
     .preferredColorScheme(.dark)
-    .onAppear { terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux) }
-    .onChange(of: s.terminalFontSize) { _, size in terminal.configure(fontSize: size, useTmux: s.terminalUseTmux) }
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
       // A widget with its own pages takes the swipe; otherwise turn the dashboard page.
@@ -102,9 +99,11 @@ struct PageGrid: View {
     GeometryReader { geo in
       let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
       ZStack(alignment: .topLeading) {
-        ForEach(GridLayout.pack(page.slots.map(\.size)) ?? [], id: \.index) { p in
+        // Identified by widget, so one that changes places keeps its state and never takes over
+        // that of another widget of its kind.
+        ForEach((GridLayout.pack(page.slots.map(\.size)) ?? []).map { (slot: page.slots[$0.index], placement: $0) }, id: \.slot.id) { slot, p in
           let frame = cells.frame(p)
-          WidgetHost(slot: page.slots[p.index])
+          WidgetHost(slot: slot)
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
             .offset(x: floor(frame.minX), y: floor(frame.minY))
@@ -138,16 +137,16 @@ struct WidgetHost: View {
 
   var body: some View {
     switch slot.kind {
-    case .terminal: TerminalCard(session: TerminalSession.shared)
+    case .terminal: TerminalCard(session: .of(slot))
     case .clock: ClockWidget(id: slot.id, size: slot.size)
-    case .launcher: LauncherWidget(items: SettingsStore.shared.settings.launcherItems)
+    case .launcher: LauncherWidget(items: slot.options.launcherItems)
     case .aiUsage: UsageWidget()
-    case .timer: TimerWidget()
+    case .timer: TimerWidget(timer: .of(slot.id))
     case .volume: VolumeWidget(id: slot.id)
     case .sleep: SleepWidget()
     case .discord: DiscordWidget(id: slot.id)
     case .homeTemperature: HomeTemperatureWidget()
-    case .web: WebWidget()
+    case .web: WebWidget(address: slot.options.webURL, zoom: slot.options.webZoom, web: .of(slot.id))
     case .media: MediaWidget(slotID: slot.id)
     case .spacer: Color.clear
     default: TelemetryWidget(kind: slot.kind, slotID: slot.id)

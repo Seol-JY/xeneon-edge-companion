@@ -1,9 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Countdown timer that keeps running while the widget is off screen.
+/// One timer widget's countdown, which keeps running while the widget is off screen.
 final class TimerModel: ObservableObject {
-  static let shared = TimerModel()
+  @MainActor private static let instances = WidgetInstances<TimerModel>()
+  @MainActor static func of(_ slotID: UUID) -> TimerModel { instances.of(slotID) { TimerModel() } }
+  /// A removed widget's timer must not ring.
+  @MainActor static func keep(_ placed: Set<UUID>) { instances.keep(placed).forEach { $0.reset() } }
 
   enum Phase: Equatable { case idle, running, paused, finished }
 
@@ -103,7 +106,7 @@ final class TimerModel: ObservableObject {
 }
 
 struct TimerWidget: View {
-  @ObservedObject private var timer = TimerModel.shared
+  @ObservedObject var timer: TimerModel
 
   var body: some View {
     WidgetCard {
