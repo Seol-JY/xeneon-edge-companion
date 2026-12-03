@@ -36,9 +36,10 @@ struct DashboardView: View {
     .preferredColorScheme(Theme.colorScheme)
     .onAppear {
       terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
-      terminal.apply(.theme(s.theme))
+      terminal.apply(.theme(s.theme), cardOpacity: s.terminalOpacity)
     }
-    .onChange(of: s.theme) { _, id in terminal.apply(.theme(id)) }
+    .onChange(of: s.theme) { _, id in terminal.apply(.theme(id), cardOpacity: s.terminalOpacity) }
+    .onChange(of: s.terminalOpacity) { _, opacity in terminal.apply(.theme(s.theme), cardOpacity: opacity) }
     .onChange(of: s.terminalFontSize) { _, size in terminal.configure(fontSize: size, useTmux: s.terminalUseTmux) }
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
@@ -108,8 +109,9 @@ extension DashboardPage {
   fileprivate func coversBackground(webURL: String) -> Bool {
     let grid = layout
     let solid = grid.placements.filter { p in
-      switch slots[p.index].kind {
-      case .terminal: return true
+      let slot = slots[p.index]
+      switch slot.kind {
+      case .terminal: return (slot.cardOpacity ?? ThemeStore.shared.cardOpacity ?? 1) >= 1
       // Without an address its card shows a hint, and the background through it.
       case .web: return WebWidgetModel.url(from: webURL) != nil
       default: return false
@@ -137,10 +139,21 @@ struct PageGrid: View {
           let slot = page.slots[p.index]
           let w = metrics.widths[p.column ..< p.column + p.columns].reduce(0, +) + Theme.gap * CGFloat(p.columns - 1)
           let h = cellH * CGFloat(p.rows) + Theme.gap * CGFloat(p.rows - 1)
+          let x = floor(metrics.origins[p.column])
+          let y = floor((cellH + Theme.gap) * CGFloat(p.row))
+          if slot.kind != .spacer {
+            // Below all the widgets: cast over a neighbour it would dirty that one's edge.
+            CardShadow(frame: Theme.cardFrame).equatable()
+              .frame(width: floor(w), height: floor(h))
+              .offset(x: x, y: y)
+              .zIndex(-1)
+          }
           WidgetHost(slot: slot)
+            .environment(\.cardOpacity, slot.cardOpacity ?? ThemeStore.shared.cardOpacity)
             .frame(width: floor(w), height: floor(h))
             .clipped()
-            .offset(x: floor(metrics.origins[p.column]), y: floor((cellH + Theme.gap) * CGFloat(p.row)))
+            .overlay { if slot.kind != .spacer { CardEdge(frame: Theme.cardFrame).equatable() } }
+            .offset(x: x, y: y)
         }
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)

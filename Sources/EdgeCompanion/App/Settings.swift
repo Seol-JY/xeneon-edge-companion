@@ -55,6 +55,8 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
   var id = UUID()
   var kind: WidgetKind
   var size: WidgetSize = .small
+  /// How opaque the user made this widget's card, 0 to 1; nil leaves it like the others.
+  var cardOpacity: Double?
 
   init(id: UUID = UUID(), kind: WidgetKind, size: WidgetSize = .small) {
     self.id = id
@@ -62,7 +64,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.size = size
   }
 
-  private enum CodingKeys: String, CodingKey { case id, kind, size }
+  private enum CodingKeys: String, CodingKey { case id, kind, size, cardOpacity }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -73,6 +75,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.kind = kind
     id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
     size = (try? c.decodeIfPresent(WidgetSize.self, forKey: .size)) ?? .small
+    cardOpacity = (try? c.decodeIfPresent(Double.self, forKey: .cardOpacity)).map { min(max($0, 0), 1) }
   }
 }
 
@@ -155,6 +158,8 @@ struct AppSettings: Codable, Equatable {
   // Dashboard
   var terminalWidth = 1120.0
   var theme: DashboardTheme.ID = .midnight
+  /// How opaque the user made the cards of each theme, by its ID; one that isn't here keeps its own.
+  var cardOpacities: [String: Double] = [:]
   /// Off shows every theme's still image.
   var liveBackgrounds = true
   var terminalFontSize = 14.0
@@ -207,6 +212,7 @@ struct AppSettings: Codable, Equatable {
     ensureNativeResolution = v(.ensureNativeResolution, ensureNativeResolution)
     terminalWidth = v(.terminalWidth, terminalWidth)
     theme = v(.theme, theme)
+    cardOpacities = v(.cardOpacities, cardOpacities).mapValues { min(max($0, 0), 1) }
     liveBackgrounds = v(.liveBackgrounds, liveBackgrounds)
     terminalFontSize = v(.terminalFontSize, terminalFontSize)
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
@@ -251,6 +257,21 @@ extension AppSettings {
     return DashboardPage.defaultPages.map { page in
       DashboardPage(slots: page.slots.filter { had.contains($0.kind) || keep.contains($0.kind) })
     }.filter { !$0.slots.isEmpty }
+  }
+}
+
+extension AppSettings {
+  /// How opaque the user made the current theme's cards, 0 to 1; nil leaves it to the theme.
+  var themeOpacity: Double? { cardOpacities[theme.rawValue] }
+
+  /// The same for the terminal's card, which is solid until the user sets one of the two.
+  var terminalOpacity: Double? {
+    pages.flatMap(\.slots).first { $0.kind == .terminal }?.cardOpacity ?? themeOpacity
+  }
+
+  /// How opaque a widget's card is on the dashboard.
+  func cardOpacity(of slot: WidgetSlot) -> Double {
+    slot.cardOpacity ?? themeOpacity ?? (slot.kind == .terminal ? 1 : DashboardTheme.theme(theme).cardOpacity)
   }
 }
 
