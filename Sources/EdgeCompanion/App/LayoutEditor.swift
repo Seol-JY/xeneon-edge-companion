@@ -15,11 +15,7 @@ struct LayoutEditor: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Picker(tr("페이지", "Page"), selection: $pageIndex) {
-          ForEach(pages.indices, id: \.self) { i in Text(tr("\(i + 1)페이지", "Page \(i + 1)")).tag(i) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        PageTabs(pages: pages.map(\.id), selection: $pageIndex) { store.settings.reorderPage($0, to: $1) }
         Button { addPage() } label: { Image(systemName: "plus") }
           .help(tr("페이지 추가", "Add page"))
         Button { removePage() } label: { Image(systemName: "trash") }
@@ -33,7 +29,7 @@ struct LayoutEditor: View {
       if let slot = selectedSlot {
         selectionControls(slot)
       } else {
-        Text(tr("위젯을 끌어서 순서를 바꾸고, 눌러서 크기를 고를 수 있어요.", "Drag widgets to reorder; click one to resize or move it."))
+        Text(tr("위젯이나 페이지 탭을 끌어서 순서를 바꾸고, 위젯을 눌러서 크기를 고를 수 있어요.", "Drag widgets or page tabs to reorder; click a widget to resize or move it."))
           .font(.caption).foregroundStyle(.secondary)
       }
 
