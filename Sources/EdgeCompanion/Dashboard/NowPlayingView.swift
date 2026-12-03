@@ -116,15 +116,15 @@ struct ArtworkTile: View {
           .interpolation(.high)
           .aspectRatio(contentMode: .fill)
       } else {
-        LinearGradient(colors: [Color.white.opacity(0.13), Color.white.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [music.ink.opacity(0.13), music.ink.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
         Image(systemName: "music.note")
           .font(.system(size: side * 0.3, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.32))
+          .foregroundStyle(music.ink.opacity(0.32))
       }
     }
     .frame(width: side, height: side)
     .clipShape(shape)
-    .overlay(shape.strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+    .overlay(shape.strokeBorder(music.ink.opacity(0.09), lineWidth: 1))
     .shadow(color: .black.opacity(0.28), radius: side * 0.05, y: side * 0.02)
     // Like the Music app: the cover settles back while paused.
     .scaleEffect(music.state == .paused ? 0.93 : 1)
@@ -146,14 +146,14 @@ private struct TrackTitle: View {
       Text(track?.title ?? "Apple Music")
         .font(Theme.text(titleSize, weight: .bold))
         .tracking(-0.3)
-        .foregroundStyle(Color.white.opacity(0.97))
+        .foregroundStyle(music.ink.opacity(0.97))
         .lineLimit(lines)
         .minimumScaleFactor(0.8)
         .multilineTextAlignment(textAlignment)
       if let artist = track?.artist, !artist.isEmpty {
         Text(artist)
           .font(Theme.text(artistSize, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.74))
+          .foregroundStyle(music.ink.opacity(0.74))
           .lineLimit(1)
       }
     }
@@ -183,9 +183,9 @@ private struct PlaybackProgress: View {
     return VStack(spacing: 7) {
       GeometryReader { geo in
         ZStack(alignment: .leading) {
-          Capsule().fill(Color.white.opacity(0.16))
+          Capsule().fill(music.ink.opacity(0.16))
           Capsule()
-            .fill(Color.white.opacity(music.state == .playing ? 0.92 : 0.6))
+            .fill(music.ink.opacity(music.state == .playing ? 0.92 : 0.6))
             .frame(width: max(5, geo.size.width * fraction))
         }
         .frame(height: 5)
@@ -203,7 +203,7 @@ private struct PlaybackProgress: View {
         if duration > 0 { Text("-" + Self.clock(duration - position)) }
       }
       .font(Theme.number(12.5, weight: .semibold))
-      .foregroundStyle(Color.white.opacity(0.52))
+      .foregroundStyle(music.ink.opacity(0.52))
     }
     .animation(nil, value: position)
   }
@@ -227,10 +227,10 @@ private struct TransportControls: View {
       } label: {
         Label(tr("Music 제어 권한 켜기", "Allow controlling Music"), systemImage: "lock.fill")
           .font(Theme.text(14, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.85))
+          .foregroundStyle(music.ink.opacity(0.85))
           .padding(.horizontal, 16)
           .frame(height: 40)
-          .background(Capsule().fill(Color.white.opacity(0.12)))
+          .background(Capsule().fill(music.ink.opacity(0.12)))
           .contentShape(Capsule())
       }
       .buttonStyle(PressableStyle())
@@ -249,12 +249,13 @@ private struct TransportButton: View {
   let size: CGFloat
   var primary = false
   let action: () -> Void
+  @ObservedObject private var music = MusicController.shared
 
   var body: some View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: size * (primary ? 0.6 : 0.46), weight: .bold))
-        .foregroundStyle(Color.white.opacity(primary ? 0.96 : 0.86))
+        .foregroundStyle(music.ink.opacity(primary ? 0.96 : 0.86))
         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
         // Only as tall as the glyphs, so the row sits flush with the artwork's bottom edge.
         .frame(width: size, height: size * 0.66)
@@ -262,4 +263,9 @@ private struct TransportButton: View {
     }
     .buttonStyle(PressableStyle())
   }
+}
+
+private extension MusicController {
+  /// Text and controls: white over the blurred artwork, the theme's own colour on a bare card.
+  var ink: Color { backdrop == nil ? Theme.ink : .white }
 }

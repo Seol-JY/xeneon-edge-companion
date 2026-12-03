@@ -192,6 +192,9 @@ private struct ColorTab: View {
 
   var body: some View {
     Form {
+      ThemeSection(selection: $store.settings.theme, opacities: $store.settings.cardOpacities, isLive: $store.settings.liveBackgrounds,
+                   cardOpacity: store.settings.dashboardTheme.cardOpacity)
+      SkyBackgroundSection(settings: $store.settings)
       if let d = model.edgeState.display {
         Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
           LabeledContent(tr("현재 패널 값", "Panel now"), value: panelText)
@@ -221,7 +224,9 @@ private struct ColorTab: View {
           ))
         }
       } else {
-        Text(tr("XENEON EDGE가 연결되면 조절할 수 있어요.", "Available when the XENEON EDGE is connected.")).foregroundStyle(.secondary)
+        Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
+          Text(tr("XENEON EDGE가 연결되면 조절할 수 있어요.", "Available when the XENEON EDGE is connected.")).foregroundStyle(.secondary)
+        }
       }
     }
     .formStyle(.grouped)
@@ -302,6 +307,7 @@ private struct DashboardTab: View {
         LayoutEditor(store: store)
       }
       UsageSection()
+      WeatherSection()
       WebPageSection(store: store)
       DiscordSection(store: store)
       Section(tr("알림", "Notifications")) {
@@ -347,6 +353,9 @@ private struct DashboardTab: View {
 }
 
 extension WidgetKind {
+  /// Whether the widget shows the theme's card; a web page covers all of it.
+  var hasCardBackground: Bool { self != .spacer && self != .web }
+
   var title: String {
     switch self {
     case .terminal: return tr("터미널", "Terminal")
@@ -363,6 +372,7 @@ extension WidgetKind {
     case .timer: return tr("타이머", "Timer")
     case .volume: return tr("볼륨", "Volume")
     case .sleep: return tr("잠자기", "Sleep")
+    case .weather: return tr("날씨", "Weather")
     case .discord: return "Discord"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
     case .web: return tr("웹페이지", "Web page")

@@ -27,13 +27,19 @@ struct DashboardView: View {
 
   var body: some View {
     let s = store.settings
+    let current = min(page, max(s.pages.count - 1, 0))
     GeometryReader { geo in
       pages(s, width: geo.size.width)
     }
     .overlay { NotificationOverlay() }
-    .background(Theme.background)
-    .preferredColorScheme(.dark)
-    .onAppear { terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux) }
+    .background(DashboardBackground(isCovered: s.pages.indices.contains(current) && s.pages[current].coversBackground(webURL: s.webURL)))
+    .preferredColorScheme(Theme.colorScheme)
+    .onAppear {
+      terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
+      terminal.apply(.theme(s.theme), cardOpacity: s.terminalOpacity)
+    }
+    .onChange(of: s.theme) { _, id in terminal.apply(.theme(id), cardOpacity: s.terminalOpacity) }
+    .onChange(of: s.terminalOpacity) { _, opacity in terminal.apply(.theme(s.theme), cardOpacity: opacity) }
     .onChange(of: s.terminalFontSize) { _, size in terminal.configure(fontSize: size, useTmux: s.terminalUseTmux) }
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
@@ -66,7 +72,7 @@ struct DashboardView: View {
       if count > 1, showDots {
         PageDots(count: count, current: current) { go(to: $0, count: count) }
           .padding(.horizontal, 10).padding(.vertical, 3)
-          .background(Capsule().fill(Color.black.opacity(0.55)))
+          .background(Capsule().fill(Theme.scrim.opacity(0.55)))
           .padding(.bottom, 1)
           .transition(.opacity)
       }
@@ -93,6 +99,28 @@ struct DashboardView: View {
 
 }
 
+extension DashboardPage {
+  /// Where the widgets go; the terminal always takes both rows.
+  fileprivate var layout: EdgeCore.GridLayout.Result {
+    GridLayout.pack(slots.map { $0.kind == .terminal ? .tall : $0.size })
+  }
+
+  /// Whether widgets that let nothing through fill the whole grid.
+  fileprivate func coversBackground(webURL: String) -> Bool {
+    let grid = layout
+    let solid = grid.placements.filter { p in
+      let slot = slots[p.index]
+      switch slot.kind {
+      case .terminal: return (slot.cardOpacity ?? ThemeStore.shared.cardOpacity ?? 1) >= 1
+      // Without an address its card shows a hint, and the background through it.
+      case .web: return WebWidgetModel.url(from: webURL) != nil
+      default: return false
+      }
+    }
+    return !solid.isEmpty && solid.reduce(0) { $0 + $1.columns * $1.rows } == grid.columnCount * 2
+  }
+}
+
 /// One page: widgets packed into two rows. Every cell gets an exact frame, so a value changing
 /// inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
@@ -101,7 +129,7 @@ struct PageGrid: View {
 
   var body: some View {
     GeometryReader { geo in
-      let layout = GridLayout.pack(page.slots.map { $0.kind == .terminal ? .tall : $0.size })
+      let layout = page.layout
       let terminalColumn = layout.placements.first { page.slots[$0.index].kind == .terminal }?.column
       let metrics = GridLayout.columnMetrics(count: layout.columnCount, width: geo.size.width,
                                             gap: Theme.gap, fixedColumn: terminalColumn, fixedWidth: terminalWidth)
@@ -111,10 +139,21 @@ struct PageGrid: View {
           let slot = page.slots[p.index]
           let w = metrics.widths[p.column ..< p.column + p.columns].reduce(0, +) + Theme.gap * CGFloat(p.columns - 1)
           let h = cellH * CGFloat(p.rows) + Theme.gap * CGFloat(p.rows - 1)
+          let x = floor(metrics.origins[p.column])
+          let y = floor((cellH + Theme.gap) * CGFloat(p.row))
+          if slot.kind != .spacer {
+            // Below all the widgets: cast over a neighbour it would dirty that one's edge.
+            CardShadow(frame: Theme.cardFrame).equatable()
+              .frame(width: floor(w), height: floor(h))
+              .offset(x: x, y: y)
+              .zIndex(-1)
+          }
           WidgetHost(slot: slot)
+            .environment(\.cardOpacity, slot.cardOpacity ?? ThemeStore.shared.cardOpacity)
             .frame(width: floor(w), height: floor(h))
             .clipped()
-            .offset(x: floor(metrics.origins[p.column]), y: floor((cellH + Theme.gap) * CGFloat(p.row)))
+            .overlay { if slot.kind != .spacer { CardEdge(frame: Theme.cardFrame).equatable() } }
+            .offset(x: x, y: y)
         }
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -152,6 +191,7 @@ struct WidgetHost: View {
     case .timer: TimerWidget()
     case .volume: VolumeWidget(id: slot.id)
     case .sleep: SleepWidget()
+    case .weather: WeatherWidget()
     case .discord: DiscordWidget(id: slot.id)
     case .homeTemperature: HomeTemperatureWidget()
     case .web: WebWidget()

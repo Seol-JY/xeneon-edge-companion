@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftTerm
 import SwiftUI
 
@@ -23,14 +24,15 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
   let view: EdgeTerminalView
   private var fontSize: CGFloat = 14
   private var useTmux = true
+  private var theme: DashboardTheme?
+  private var isClear = false
 
   override init() {
     view = EdgeTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
     super.init()
     view.processDelegate = self
-    view.nativeBackgroundColor = NSColor(red: 0.075, green: 0.083, blue: 0.102, alpha: 1)
-    view.nativeForegroundColor = NSColor(white: 0.9, alpha: 1)
-    view.caretColor = NSColor(red: 0.20, green: 0.82, blue: 0.75, alpha: 1)
+    let settings = SettingsStore.shared.settings
+    apply(.theme(settings.theme), cardOpacity: settings.terminalOpacity)
     view.optionAsMetaKey = true
     view.font = Self.terminalFont(size: fontSize)
   }
@@ -48,6 +50,25 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
       view.font = Self.terminalFont(size: fontSize)
     }
     self.useTmux = useTmux
+  }
+
+  /// Colours from the dashboard theme. The card is opaque, and so is the terminal on it, until the
+  /// user makes it see-through; then the terminal leaves its background to the card.
+  func apply(_ theme: DashboardTheme, cardOpacity: Double?) {
+    let isClear = (cardOpacity ?? 1) < 1
+    guard theme != self.theme || isClear != self.isClear else { return }
+    self.theme = theme
+    self.isClear = isClear
+    view.nativeBackgroundColor = NSColor(theme.surface).withAlphaComponent(isClear ? 0 : 1)
+    view.nativeForegroundColor = NSColor(theme.terminalForeground)
+    view.caretColor = NSColor(theme.accents.cpu)
+    view.selectedTextBackgroundColor = NSColor(theme.terminalSelection)
+    view.installColors(theme.ansiColors?.map(Self.ansi) ?? SwiftTerm.Color.terminalAppColors)
+  }
+
+  private static func ansi(_ c: ThemeColor) -> SwiftTerm.Color {
+    func component(_ v: Double) -> UInt16 { UInt16((min(max(v, 0), 1) * 65535).rounded()) }
+    return SwiftTerm.Color(red: component(c.red), green: component(c.green), blue: component(c.blue))
   }
 
   func startIfNeeded() {
@@ -165,6 +186,8 @@ struct TerminalCard: View {
   @ObservedObject var session: TerminalSession
 
   var body: some View {
+    // As little as the theme's frame leaves room for: every point is worth a bit of text.
+    let padding = max(10, (Theme.cardFrame.clearance + 2).rounded(.up))
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         Circle().fill(session.isRunning ? Theme.cpu : Theme.textTertiary).frame(width: 8, height: 8)
@@ -180,14 +203,14 @@ struct TerminalCard: View {
             .foregroundStyle(Theme.cpu)
         }
       }
-      .padding(.horizontal, 16)
+      .padding(.horizontal, max(16, padding))
       .frame(height: 34)
       TerminalPane(session: session)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .padding(.horizontal, padding)
+        .padding(.bottom, padding)
     }
-    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.card))
-    .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 1))
-    .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+    // Solid until the user makes it see-through: it is all small text.
+    .background(CardSurface(ownOpacity: 1))
+    .clipShape(Theme.cardShape)
   }
 }

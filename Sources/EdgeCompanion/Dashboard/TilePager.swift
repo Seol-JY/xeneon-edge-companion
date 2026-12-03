@@ -1,3 +1,4 @@
+import EdgeCore
 import SwiftUI
 
 /// Pages inside widgets. A horizontal swipe that starts on a widget with several pages turns that
@@ -104,7 +105,7 @@ struct PagedCard<Content: View, Backdrop: View>: View {
           .id(current)
           .transition(slide)
       }
-      .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+      .clipShape(Theme.cardShape)
       .padding(-Self.inset)
       .overlay(alignment: .bottom) {
         if count > 1 {
@@ -133,7 +134,7 @@ struct PagedCard<Content: View, Backdrop: View>: View {
   }
 
   /// WidgetCard's content padding.
-  private static var inset: CGFloat { 18 }
+  private static var inset: CGFloat { CardFrame.contentPadding }
 
   private static func slide(_ direction: Int) -> AnyTransition {
     .asymmetric(

@@ -33,6 +33,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
+- A weather widget: current weather, the next hours and the coming days for a place you pick in
+  Settings → Dashboard → Weather, in °C or °F. Behind it is the sky there as it is now: falling rain or
+  snow, drifting clouds, fog, lightning, and the sun or moon for the time of day. No account or API key
+  is needed.
 - A Discord widget: shows when you're on a call with no setup.
   Linked to your own Discord application, it also shows the channel, who is in it and speaking,
   and controls Discord's mute, deafen and leave.
@@ -40,6 +44,12 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   blurs and shows it large for about two seconds.
 - Widgets in 1×1, 2×1, 1×2 and 2×2 sizes, several dashboard pages, widgets with their own pages,
   and a layout editor in Settings.
+- 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
+  Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
+  terminal colors and widget borders. Transparency is adjustable per theme and per widget, and 39 of
+  the themes have a moving background.
+- Any theme can stand on the sky as it is now over a place you choose, in place of its own background:
+  it follows the sun, the moon and the weather through the day.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -135,9 +145,63 @@ tokens.
 Anthropic's terms don't allow using a Claude subscription's OAuth token in other apps, which is
 why the status line is used instead.
 
+### Themes
+
+Settings → Color → Dashboard theme changes the whole dashboard at once: background image or color,
+card color, transparency, border and corners, text, the color of every reading, figures and the
+terminal's colors. Pick a family, then one of its ten themes. It applies immediately and doesn't need
+the Edge to be connected. Midnight (Essentials) is the default. Light themes also switch the web page
+widget and notifications to their light appearance; a program in the terminal that assumes a dark
+background needs its own light color scheme there.
+
+Every theme frames the widgets in its own way: thin lines in Essentials, leaf-shaped corners, ice and
+snow in Nature and Sky, instrument bezels, circuit pads and screws in Technology, neon and cut corners
+in Futuristic, bevels, rivets, gold inlays and stitching in Materials. Frames never change a widget's
+size.
+
+The Transparency slider below the themes goes from solid to clear and is remembered for each theme;
+Default returns to the theme's own value. To change one widget only, click it in the widget layout in
+Settings → Dashboard; that value stays in every theme until you choose Same as theme. A card made
+clearer than the theme's own puts a soft halo behind its text. The terminal stays solid until you change
+the transparency, and a web page or the weather widget's sky covers its whole card.
+
+The themes marked ▶ have a moving background instead of a still image: drifting clouds and mist, rain,
+snow, a turning galaxy, signals on a circuit board, a grid rushing by. Moving backgrounds in the same place
+turns them all off. They stand still with macOS's Reduce Motion or Low Power Mode on, behind a page filled
+by a web page or a solid terminal, and while the dashboard is hidden or the Edge is asleep; on battery alone
+they keep moving. They are drawn 15 to 30 times a second, depending on how fast they move. On an M4 the
+drawing took 0.5–3.5% of one CPU core in a test window and, depending on the theme, 0.3–7% of the GPU
+off screen. macOS's own work of putting them on the panel comes on top and isn't in these figures.
+
+Settings → Color → Weather and time of day background puts the sky over a place behind the dashboard, in
+every theme, in place of the theme's background. Dawn, daylight, dusk and night follow the sun there, with
+the moon in its phase and the stars; clouds, rain, snow, fog and lightning follow the weather. The light
+is updated every minute and the weather every 15 minutes, and new weather comes in over a few seconds. The
+place is the one set for the weather widget, unless you choose another. Until the first forecast arrives,
+or without internet, the sky is clear or keeps the last weather, and still follows the time. Cards, text
+and colors stay the theme's, but the cards let more through than usual, as far as text stays readable; the
+Transparency slider still has the last word. Behind light themes a day is as bright as outside, behind
+dark ones it is held back. It moves and stands still by the same rules as the themes' moving backgrounds,
+at 10 to 30 frames a second, and goes on following time and weather while it stands still.
+
+The sky behind the weather widget looks the same in every theme. It moves and stands still by the same
+rules, at 10 to 30 frames a second. Sky background in Settings → Dashboard → Weather turns it off, and the
+widget stands on the theme's card again.
+
+| Family | Themes (☀︎ = light, ▶ = moving) |
+|---|---|
+| Essentials | Midnight, Graphite, Daylight ☀︎, Slate, Navy, Onyx, Espresso, Burgundy, Porcelain ☀︎, Linen ☀︎ |
+| Nature | Aurora ▶, Forest ▶, Ember, Ocean ▶, Glacier ☀︎, Canyon, Autumn ▶, Meadow ☀︎, Lagoon ▶, Lavender |
+| Sky | Dawn, Azure ☀︎ ▶, Overcast ☀︎, Golden Hour, Dusk, Moonlight ▶, Starlight ▶, Storm ▶, Rain ▶, Snowfall ▶ |
+| Space | Nebula ▶, Galaxy ▶, Eclipse ▶, Lunar, Mars, Saturn, Orbit ▶, Supernova ▶, Solar ▶, Deep Space |
+| Technology | Circuit ▶, Blueprint, Oscilloscope ▶, Amber Terminal ▶, Data Center ▶, Fiber ▶, Silicon, Radar ▶, Network ▶, Binary ▶ |
+| Futuristic | Synthwave ▶, Neon City ▶, Hologram ▶, Hyperspace ▶, Reactor ▶, Quantum ▶, Lattice ▶, Wireframe, Chrome ▶, Plasma ▶ |
+| Materials | Marble ☀︎, Nero, Walnut, Birch ☀︎, Steel, Copper, Carbon Fiber, Velvet, Concrete, Malachite |
+| Abstract | Silk ▶, Prism ▶, Mosaic, Papercut ☀︎, Bauhaus, Ink Wash ☀︎ ▶, Bloom ▶, Zen ☀︎, Origami, Halftone ▶ |
+
 ### Color
 
-Settings → Color writes the panel's RGB gains (VCP 0x16, 0x18 and 0x1A, under the User 1 preset
+Settings → Color also writes the panel's RGB gains (VCP 0x16, 0x18 and 0x1A, under the User 1 preset
 set with 0x14). No other VCP codes are written, including input select, power and factory reset,
 which could turn off a panel that has no buttons. Brightness is left to tools such as
 MonitorControl.
@@ -154,6 +218,9 @@ MonitorControl.
   microphone is checked.
 - Notification banners are read with the Accessibility permission, only as they appear on screen.
   Their contents stay on this Mac.
+- The weather widget uses [Open-Meteo](https://open-meteo.com/) (data under CC BY 4.0). Searching
+  for a place sends what you typed. While the widget or the weather background is on screen, the chosen
+  place's coordinates are sent every 15 minutes. The Mac's own location is never read.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
@@ -194,6 +261,18 @@ Sources/EdgeCompanion   The app: display, color, touch, pointer guard, dashboard
 Tests/EdgeCoreTests     Unit tests (swift-testing)
 scripts/                Build, signing and test scripts
 ```
+
+The theme families are in `Sources/EdgeCore/ThemeCatalog.swift`. Most themes are a short recipe of key
+colors, from which `ThemeRecipe.swift` derives the rest; the tests check that text and colors have
+enough contrast, also over the images. `ThemeFrames.swift` describes each theme's frame, and
+`CardChrome.swift` draws it. The images (`Resources/Themes`) are drawn by the code in
+`scripts/theme-backgrounds`. Widgets take every color from `Theme`, so they follow the selected theme.
+The moving backgrounds are Metal shaders in `Resources/Themes/Live.metal`, one function per theme.
+`LiveScene.swift` says which themes have one and compiles them when first needed, so building the app
+doesn't take Xcode. The tests draw every scene at several moments and check the text over it.
+The weather widget's sky is in `Weather.metal`, and `WeatherScene.swift` turns the weather, the sun's
+height and the moon's phase at the place into what it draws. The sky behind the whole dashboard is in
+`Sky.metal` and `SkyBackdrop.swift`, which also decides how clear each theme's cards are over it.
 
 ```sh
 scripts/test.sh                                   # unit tests
