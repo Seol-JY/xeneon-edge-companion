@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import EdgeCore
 
@@ -242,30 +243,239 @@ import Testing
 @Suite struct GridLayoutTests {
   typealias P = GridLayout.Placement
 
-  @Test func smallWidgetsFillColumnByColumn() {
-    let r = GridLayout.pack([.small, .small, .small, .small])
-    #expect(r.columnCount == 2)
-    #expect(r.placements.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [1, 0], [1, 1]])
+  private func size(_ columns: Int, _ rows: Int) -> WidgetSize { WidgetSize(columns: columns, rows: rows) }
+
+  @Test func smallWidgetsFillColumnByColumn() throws {
+    let p = try #require(GridLayout.pack([.small, .small, .small, .small]))
+    #expect(p.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [1, 0], [1, 1]])
   }
 
-  @Test func tallTakesWholeColumn() {
-    let r = GridLayout.pack([.tall, .small, .small])
-    #expect(r.placements[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 2))
-    #expect(r.placements[1].column == 1 && r.placements[2].column == 1)
-    #expect(r.columnCount == 2)
+  @Test func sixteenSmallWidgetsFillThePage() throws {
+    let p = try #require(GridLayout.pack(Array(repeating: .small, count: 16)))
+    #expect(Set(p.map { [$0.column, $0.row] }).count == 16)
+    for row in 0 ..< 2 { #expect(p.filter { $0.row == row }.map(\.column) == Array(0 ..< 8)) }
+    #expect(GridLayout.pack(Array(repeating: .small, count: 17)) == nil)
   }
 
-  @Test func wideAndLarge() {
-    let r = GridLayout.pack([.small, .wide, .large, .small])
-    // small at (0,0); wide can't fit at column 0 row 1 (needs 2 columns, column 0 row 1 and column 1 row 1 free) → fits at (0,1)
-    #expect(r.placements[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 1))
-    #expect(r.placements[1] == P(index: 1, column: 0, row: 1, columns: 2, rows: 1))
-    #expect(r.placements[2] == P(index: 2, column: 2, row: 0, columns: 2, rows: 2))
-    #expect(r.placements[3] == P(index: 3, column: 1, row: 0, columns: 1, rows: 1))
-    #expect(r.columnCount == 4)
+  @Test func tallTakesWholeColumn() throws {
+    let p = try #require(GridLayout.pack([.tall, .small, .small]))
+    #expect(p[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 2))
+    #expect(p[1].column == 1 && p[2].column == 1)
   }
 
-  @Test func emptyIsZeroColumns() {
-    #expect(GridLayout.pack([]).columnCount == 0)
+  @Test func wideAndLarge() throws {
+    let p = try #require(GridLayout.pack([.small, .wide, .large, .small]))
+    // small at (0,0); wide fits under it at (0,1); the last small takes the gap at (1,0).
+    #expect(p[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 1))
+    #expect(p[1] == P(index: 1, column: 0, row: 1, columns: 2, rows: 1))
+    #expect(p[2] == P(index: 2, column: 2, row: 0, columns: 2, rows: 2))
+    #expect(p[3] == P(index: 3, column: 1, row: 0, columns: 1, rows: 1))
+  }
+
+  @Test func widgetsCanSpanTheWholePage() {
+    #expect(GridLayout.pack([size(8, 2)]) == [P(index: 0, column: 0, row: 0, columns: 8, rows: 2)])
+    #expect(GridLayout.pack([size(8, 1), size(8, 1)])?.map(\.row) == [0, 1])
+    #expect(GridLayout.pack([size(8, 2), .small]) == nil)
+    // Enough free cells, but no row with five in a line left.
+    #expect(GridLayout.pack([size(5, 1), size(5, 1), size(5, 1)]) == nil)
+  }
+
+  @Test func earlierWidgetsMakeRoomForLaterOnes() throws {
+    // First-fit puts the 5×2 right after the first 2×1, leaving no two free cells in a row for the
+    // last one; moving the 5×2 over by one column makes room.
+    let sizes: [WidgetSize] = [.small, .wide, size(5, 2), .wide]
+    let p = try #require(GridLayout.pack(sizes))
+    #expect(p.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [3, 0], [1, 0]])
+    var cells = Set<[Int]>()
+    for q in p { for c in 0 ..< q.columns { for r in 0 ..< q.rows { #expect(cells.insert([q.column + c, q.row + r]).inserted) } } }
+    #expect(cells.allSatisfy { $0[0] < 8 && $0[1] < 2 })
+    #expect(p.map { [$0.columns, $0.rows] } == sizes.map { [$0.columns, $0.rows] })
+  }
+
+  @Test func orderNeverDecidesWhetherAPageFits() {
+    var rng = SystemRandomNumberGenerator()
+    for _ in 0 ..< 300 {
+      let sizes = (0 ..< Int.random(in: 1 ... 9, using: &rng)).map { _ in size(.random(in: 1 ... 5, using: &rng), .random(in: 1 ... 2, using: &rng)) }
+      let fits = GridLayout.pack(sizes) != nil
+      #expect((GridLayout.pack(sizes.shuffled(using: &rng)) != nil) == fits)
+      if fits { #expect(GridLayout.pack(Array(sizes.dropFirst())) != nil) }
+    }
+  }
+
+  @Test func emptyPage() {
+    #expect(GridLayout.pack([]) == [])
+    #expect(GridLayout.paginate([]) == [])
+  }
+
+  @Test func overflowContinuesOnTheNextPage() {
+    #expect(GridLayout.paginate(Array(repeating: .small, count: 16)) == [0 ..< 16])
+    #expect(GridLayout.paginate(Array(repeating: .small, count: 35)) == [0 ..< 16, 16 ..< 32, 32 ..< 35])
+    #expect(GridLayout.paginate([.small, size(8, 2), .small]) == [0 ..< 1, 1 ..< 2, 2 ..< 3])
+  }
+
+  @Test func cellsAreEqualAndCoverThePage() {
+    let cells = GridLayout.Cells(in: CGSize(width: 2532, height: 692), gap: 12)
+    #expect(cells.width == 306 && cells.height == 340)
+    #expect(cells.frame(column: 7, row: 1) == CGRect(x: 2226, y: 352, width: 306, height: 340))
+    #expect(cells.frame(column: 0, row: 0, columns: 8, rows: 2) == CGRect(x: 0, y: 0, width: 2532, height: 692))
+  }
+}
+
+@Suite struct GridPlacementTests {
+  typealias P = GridLayout.Placement
+
+  private func size(_ columns: Int, _ rows: Int) -> WidgetSize { WidgetSize(columns: columns, rows: rows) }
+  private func spot(_ column: Int, _ row: Int) -> GridSpot { GridSpot(column: column, row: row) }
+
+  /// Every widget once, in order, at its size, inside the grid and off the others.
+  private func expectSound(_ p: [P], _ sizes: [WidgetSize], sourceLocation: SourceLocation = #_sourceLocation) {
+    #expect(p.map(\.index) == Array(sizes.indices), sourceLocation: sourceLocation)
+    #expect(p.map(\.size) == sizes, sourceLocation: sourceLocation)
+    var cells = Set<GridSpot>()
+    for q in p {
+      for c in 0 ..< q.columns { for r in 0 ..< q.rows {
+        #expect(cells.insert(spot(q.column + c, q.row + r)).inserted, sourceLocation: sourceLocation)
+      } }
+    }
+    #expect(cells.allSatisfy { 0 ..< 8 ~= $0.column && 0 ..< 2 ~= $0.row }, sourceLocation: sourceLocation)
+  }
+
+  @Test func widgetsStayApart() throws {
+    let p = try #require(GridLayout.place([.small, .wide], at: [spot(0, 1), spot(6, 0)]))
+    #expect(p.map(\.spot) == [spot(0, 1), spot(6, 0)])
+  }
+
+  @Test func withoutSpotsThePageLooksAsBefore() {
+    for sizes in [[.small, .wide, .large, .small], Array(repeating: .small, count: 16), [size(4, 2)] + Array(repeating: .small, count: 8),
+                  [.small, .wide, size(5, 2), .wide], []] as [[WidgetSize]] {
+      #expect(GridLayout.place(sizes, at: sizes.map { _ in nil }) == GridLayout.pack(sizes))
+    }
+  }
+
+  @Test func badSpotsNeverHideAWidget() throws {
+    let sizes: [WidgetSize] = [.small, .wide, .tall, .small, size(3, 1)]
+    // Good, off the right edge, off the bottom, on top of the first, negative.
+    let p = try #require(GridLayout.place(sizes, at: [spot(3, 0), spot(7, 0), spot(0, 1), spot(3, 0), spot(-1, 0)]))
+    expectSound(p, sizes)
+    #expect(p[0].spot == spot(3, 0))
+    // Spots that leave no run of five free cells give way rather than drop the last widget.
+    let tight: [WidgetSize] = [.tall, .tall, size(5, 2)]
+    expectSound(try #require(GridLayout.place(tight, at: [spot(2, 0), spot(5, 0), nil])), tight)
+    #expect(GridLayout.place([size(8, 2), .small], at: [spot(0, 0), spot(0, 0)]) == nil)
+  }
+
+  @Test func addingTakesTheFirstFreeSpotAndMovesNobody() throws {
+    let page = try #require(GridLayout.place([.small, .small], at: [spot(0, 0), spot(7, 1)]))
+    let p = try #require(GridLayout.adding(.small, index: 2, to: page))
+    #expect(p.map(\.spot) == [spot(0, 0), spot(7, 1), spot(0, 1)])
+  }
+
+  @Test func addingMakesRoomWhenTheFreeCellsAreScattered() throws {
+    let sizes: [WidgetSize] = [.tall, .tall]
+    let page = try #require(GridLayout.place(sizes, at: [spot(2, 0), spot(5, 0)]))
+    let p = try #require(GridLayout.adding(size(5, 2), index: 2, to: page))
+    expectSound(p, sizes + [size(5, 2)])
+    #expect(zip(p, page).filter { $0.spot != $1.spot }.count == 1)   // one of the two is enough
+    #expect(GridLayout.adding(size(7, 2), index: 2, to: page) == nil)
+  }
+
+  @Test func movingToFreeCellsLeavesTheOthersAlone() throws {
+    let page = try #require(GridLayout.pack([.small, .small, .wide]))
+    let p = GridLayout.moving(0, of: page, toColumn: 6.8, row: 0.9)
+    #expect(p[0].spot == spot(7, 1))
+    #expect(p[1] == page[1] && p[2] == page[2])
+    #expect(GridLayout.moving(0, of: page, toColumn: 40, row: -9)[0].spot == spot(7, 0))
+  }
+
+  @Test func movingBackChangesNothing() throws {
+    let page = try #require(GridLayout.place([size(2, 1), .small, size(4, 2), .wide], at: [spot(6, 1), spot(0, 1), spot(2, 0), spot(0, 0)]))
+    for p in page { #expect(GridLayout.moving(p.index, of: page, toColumn: Double(p.column) + 0.3, row: Double(p.row) - 0.2) == page) }
+  }
+
+  @Test func movingOntoANeighbourSwapsThem() throws {
+    let page = try #require(GridLayout.place([.small, .small], at: [spot(3, 0), spot(4, 0)]))
+    #expect(GridLayout.moving(0, of: page, toColumn: 4, row: 0).map(\.spot) == [spot(4, 0), spot(3, 0)])
+    let full = try #require(GridLayout.pack(Array(repeating: .small, count: 16)))
+    let p = GridLayout.moving(0, of: full, toColumn: 7, row: 1)
+    #expect(p[0].spot == spot(7, 1) && p[15].spot == spot(0, 0))
+    #expect(p[1 ..< 15] == full[1 ..< 15])
+  }
+
+  @Test func steppingSkipsSpotsThatCannotBeFreed() throws {
+    let page = try #require(GridLayout.place([.tall, size(6, 2)], at: [spot(0, 0), spot(1, 0)]))
+    // Beside the 6×2 there is room only at either end.
+    let p = try #require(GridLayout.stepping(0, of: page, columns: 1, rows: 0))
+    expectSound(p, [.tall, size(6, 2)])
+    #expect(p[0].column > 0)
+    #expect(GridLayout.stepping(0, of: page, columns: -1, rows: 0) == nil)
+    #expect(GridLayout.stepping(0, of: page, columns: 0, rows: 1) == nil)
+    let alone = try #require(GridLayout.place([.small], at: [spot(3, 0)]))
+    #expect(GridLayout.stepping(0, of: alone, columns: 1, rows: 0)?[0].spot == spot(4, 0))
+    #expect(GridLayout.stepping(0, of: alone, columns: 0, rows: 1)?[0].spot == spot(3, 1))
+  }
+
+  @Test func resizingStaysInPlace() throws {
+    let page = try #require(GridLayout.place([.small, .small], at: [spot(3, 0), spot(4, 0)]))
+    // Free cells on the left: grows over them rather than push the neighbour away.
+    #expect(GridLayout.resizing(0, of: page, to: .wide)?.map(\.spot) == [spot(2, 0), spot(4, 0)])
+    #expect(GridLayout.resizing(1, of: page, to: .wide)?.map(\.spot) == [spot(3, 0), spot(4, 0)])
+    let edge = try #require(GridLayout.place([.small], at: [spot(7, 1)]))
+    #expect(GridLayout.resizing(0, of: edge, to: size(3, 2))?[0].spot == spot(5, 0))
+    let big = try #require(GridLayout.place([size(4, 2)], at: [spot(4, 0)]))
+    #expect(GridLayout.resizing(0, of: big, to: .small)?[0].spot == spot(4, 0))
+  }
+
+  @Test func everyChangeKeepsThePageSound() throws {
+    var rng = SystemRandomNumberGenerator()
+    for _ in 0 ..< 150 {
+      var sizes = (0 ..< Int.random(in: 1 ... 8, using: &rng)).map { _ in size(.random(in: 1 ... 4, using: &rng), .random(in: 1 ... 2, using: &rng)) }
+      let spots = sizes.map { _ in Bool.random(using: &rng) ? spot(.random(in: -1 ... 8, using: &rng), .random(in: -1 ... 2, using: &rng)) : nil }
+      let page = GridLayout.place(sizes, at: spots)
+      // Room never depends on where the widgets are.
+      #expect((page != nil) == (GridLayout.pack(sizes) != nil))
+      guard let page else { continue }
+      expectSound(page, sizes)
+      let i = Int.random(in: sizes.indices, using: &rng)
+      expectSound(GridLayout.moving(i, of: page, toColumn: .random(in: -1 ... 8, using: &rng), row: .random(in: -1 ... 2, using: &rng)), sizes)
+      for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        if let p = GridLayout.stepping(i, of: page, columns: dx, rows: dy) { expectSound(p, sizes) }
+      }
+      let more = size(.random(in: 1 ... 8, using: &rng), .random(in: 1 ... 2, using: &rng))
+      let added = GridLayout.adding(more, index: sizes.count, to: page)
+      #expect((added != nil) == (GridLayout.pack(sizes + [more]) != nil))
+      if let added { expectSound(added, sizes + [more]) }
+      sizes[i] = more
+      let resized = GridLayout.resizing(i, of: page, to: more)
+      #expect((resized != nil) == (GridLayout.pack(sizes) != nil))
+      if let resized { expectSound(resized, sizes) }
+    }
+  }
+}
+
+@Suite struct WidgetSizeTests {
+  private func decode(_ json: String) throws -> WidgetSize {
+    try JSONDecoder().decode([WidgetSize].self, from: Data("[\(json)]".utf8))[0]
+  }
+
+  @Test func roundTrips() throws {
+    for columns in 1 ... 8 {
+      for rows in 1 ... 2 {
+        let size = WidgetSize(columns: columns, rows: rows)
+        #expect(try JSONDecoder().decode([WidgetSize].self, from: JSONEncoder().encode([size])) == [size])
+      }
+    }
+  }
+
+  @Test func readsNamesFromEarlierVersions() throws {
+    #expect(try decode("\"small\"") == .small)
+    #expect(try decode("\"wide\"") == .wide)
+    #expect(try decode("\"tall\"") == .tall)
+    #expect(try decode("\"large\"") == .large)
+  }
+
+  @Test func clampsToTheGridAndRejectsGarbage() throws {
+    #expect(try decode("\"12x5\"") == WidgetSize(columns: 8, rows: 2))
+    #expect(try decode("\"0x0\"") == .small)
+    for bad in ["\"huge\"", "\"3x\"", "\"1x2x3\"", "3"] { #expect(throws: (any Error).self) { try decode(bad) } }
   }
 }

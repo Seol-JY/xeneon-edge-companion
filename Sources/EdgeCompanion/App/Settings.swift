@@ -21,7 +21,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case discord
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
-  /// One full-height terminal, with its width configured separately.
+  /// One full-height terminal, at least two columns wide.
   case terminal
   /// A web page (address in `AppSettings.webURL`).
   case web
@@ -35,6 +35,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   var isAvailable: Bool { self != .homeTemperature }
 
   var allowsMultiple: Bool { self == .spacer || self == .media }
+
+  /// Smallest footprint the widget works at.
+  var minimumSize: WidgetSize { self == .terminal ? .large : .small }
+
+  /// Footprint when added from the layout editor.
+  var initialSize: WidgetSize { self == .terminal ? WidgetSize(columns: 4, rows: 2) : .small }
 
   /// Kinds from earlier versions, folded into the current ones (nil: dropped).
   static func migrating(_ raw: String) -> WidgetKind? {
@@ -53,6 +59,8 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
   var id = UUID()
   var kind: WidgetKind
   var size: WidgetSize = .small
+  /// Where the user put the widget; nil until something on its page is changed, see `DashboardPage.placements`.
+  var spot: GridSpot?
 
   init(id: UUID = UUID(), kind: WidgetKind, size: WidgetSize = .small) {
     self.id = id
@@ -60,7 +68,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.size = size
   }
 
-  private enum CodingKeys: String, CodingKey { case id, kind, size }
+  private enum CodingKeys: String, CodingKey { case id, kind, size, spot }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -71,10 +79,11 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.kind = kind
     id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
     size = (try? c.decodeIfPresent(WidgetSize.self, forKey: .size)) ?? .small
+    spot = try? c.decodeIfPresent(GridSpot.self, forKey: .spot)
   }
 }
 
-/// A swipeable dashboard page; widgets pack into its two rows in order.
+/// A swipeable dashboard page; its widgets sit anywhere on an 8 × 2 grid.
 struct DashboardPage: Codable, Equatable, Identifiable {
   var id = UUID()
   var slots: [WidgetSlot]
@@ -82,6 +91,48 @@ struct DashboardPage: Codable, Equatable, Identifiable {
   init(id: UUID = UUID(), slots: [WidgetSlot]) {
     self.id = id
     self.slots = slots
+  }
+
+  /// Where the widgets are. Ones without a spot, as saved by earlier versions, follow one another in order.
+  var placements: [GridLayout.Placement] {
+    GridLayout.place(slots.map(\.size), at: slots.map(\.spot)) ?? []
+  }
+
+  /// Takes over a new arrangement of the page's widgets.
+  mutating func arrange(_ placements: [GridLayout.Placement]) {
+    for p in placements where slots.indices.contains(p.index) {
+      slots[p.index].size = p.size
+      slots[p.index].spot = p.spot
+    }
+  }
+
+  /// Puts a widget at the first free spot, or where it disturbs the others least.
+  mutating func add(_ slot: WidgetSlot) {
+    let placed = GridLayout.adding(slot.size, index: slots.count, to: placements)
+    slots.append(slot)
+    arrange(placed ?? [])
+  }
+
+  /// Takes a widget off; the others stay where they are.
+  mutating func remove(at index: Int) -> WidgetSlot {
+    arrange(placements)
+    var slot = slots.remove(at: index)
+    slot.spot = nil
+    return slot
+  }
+
+  /// Whether the page has room for another widget, or for a new size of one, if need be by moving others.
+  func hasRoom(for size: WidgetSize, replacing id: UUID? = nil) -> Bool {
+    GridLayout.pack(slots.filter { $0.id != id }.map(\.size) + [size]) != nil
+  }
+
+  /// The page itself, followed by extra pages for widgets that don't fit on it.
+  func splitToFit() -> [DashboardPage] {
+    let runs = GridLayout.paginate(slots.map(\.size))
+    guard runs.count > 1 else { return [self] }
+    return runs.enumerated().map { i, run in
+      DashboardPage(id: i == 0 ? id : UUID(), slots: Array(slots[run]))
+    }
   }
 
   private enum CodingKeys: String, CodingKey { case id, slots }
@@ -100,14 +151,14 @@ struct DashboardPage: Codable, Equatable, Identifiable {
 
   static let defaultPages: [DashboardPage] = [
     DashboardPage(slots: [
-      WidgetSlot(kind: .clock, size: .tall),
+      WidgetSlot(kind: .clock, size: WidgetSize(columns: 4, rows: 2)),
       WidgetSlot(kind: .network), WidgetSlot(kind: .cpu),
       WidgetSlot(kind: .sensors), WidgetSlot(kind: .gpu),
       WidgetSlot(kind: .battery), WidgetSlot(kind: .memory),
       WidgetSlot(kind: .system), WidgetSlot(kind: .aiUsage),
     ]),
     DashboardPage(slots: [
-      WidgetSlot(kind: .launcher, size: .large),
+      WidgetSlot(kind: .launcher, size: WidgetSize(columns: 8, rows: 2)),
     ]),
   ]
 }
@@ -151,7 +202,6 @@ struct AppSettings: Codable, Equatable {
   var ensureNativeResolution = true
 
   // Dashboard
-  var terminalWidth = 1120.0
   var terminalFontSize = 14.0
   var terminalUseTmux = true
   var pages: [DashboardPage] = DashboardPage.defaultPages
@@ -197,7 +247,6 @@ struct AppSettings: Codable, Equatable {
     dockLockEnabled = v(.dockLockEnabled, dockLockEnabled)
     evictWindows = v(.evictWindows, evictWindows)
     ensureNativeResolution = v(.ensureNativeResolution, ensureNativeResolution)
-    terminalWidth = v(.terminalWidth, terminalWidth)
     terminalFontSize = v(.terminalFontSize, terminalFontSize)
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     pages = v(.pages, pages)
@@ -215,6 +264,17 @@ struct AppSettings: Codable, Equatable {
        let legacy = try? decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent([String].self, forKey: .widgets) {
       pages = Self.migratedPages(from: legacy)
     }
+    // The terminal used to take one column with a width in points; give it the nearest whole columns.
+    let terminalWidth = (try? decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(Double.self, forKey: .terminalWidth)) ?? 1120
+    pages = pages.flatMap { page in
+      var p = page
+      for i in p.slots.indices where p.slots[i].kind == .terminal {
+        let columns = p.slots[i].size.columns
+        p.slots[i].size = WidgetSize(columns: columns > 1 ? columns : Self.terminalColumns(forWidth: terminalWidth), rows: 2)
+      }
+      // Pages used to grow past eight columns.
+      return p.splitToFit()
+    }
     launcherItems = v(.launcherItems, launcherItems)
     webURL = v(.webURL, webURL)
     webZoom = v(.webZoom, webZoom)
@@ -229,7 +289,13 @@ struct AppSettings: Codable, Equatable {
 }
 
 extension AppSettings {
-  private enum LegacyKeys: String, CodingKey { case widgets }
+  private enum LegacyKeys: String, CodingKey { case widgets, terminalWidth }
+
+  /// Whole columns nearest to a terminal width in points on the Edge's 2560 pt wide panel.
+  private static func terminalColumns(forWidth width: Double) -> Int {
+    let cell = GridLayout.Cells(in: CGSize(width: 2560 - Theme.padding * 2, height: 0), gap: Theme.gap).width
+    return max(WidgetKind.terminal.minimumSize.columns, Int(((width + Theme.gap) / (cell + Theme.gap)).rounded()))
+  }
 
   /// Settings from before pages: start from the default layout, keeping only the widget kinds the
   /// user had (mapped onto today's kinds) plus anything new.

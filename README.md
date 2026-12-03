@@ -38,8 +38,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   and controls Discord's mute, deafen and leave.
 - Mac notifications on the Edge (optional): when a notification banner appears, the dashboard
   blurs and shows it large for about two seconds.
-- Widgets in 1×1, 2×1, 1×2 and 2×2 sizes, several dashboard pages, widgets with their own pages,
-  and a layout editor in Settings.
+- A grid of 8 columns by 2 rows per page, so up to sixteen 1×1 widgets; a widget can be up to
+  8 columns wide and 2 rows high, and sit on any cells, with gaps wherever you like. Several dashboard pages, widgets with their own pages, and a
+  layout editor in Settings.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -100,8 +101,10 @@ display mode, applies color presets and opens Settings.
 - Moving a finger scrolls. Holding briefly and then moving drags. Holding still right-clicks.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
-- Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
-  size, move it to another page or remove it. "Empty space" tiles can be used for gaps.
+- Settings → Dashboard → Widget layout: drag a tile to any cell. The others stay where they are; only
+  tiles in the way move, as little as possible. Click a tile to change its width and height, move it a
+  cell at a time with the arrows, move it to another page or remove it, which leaves its cells free.
+  Sizes, widgets and pages without enough room are disabled.
 - Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; the widget
   shares its cookies. Links that leave the page show a home button on the widget.
@@ -113,7 +116,7 @@ display mode, applies color presets and opens Settings.
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
-- Terminal widget: add one from the layout editor and move it between pages like other widgets. Its height fills both rows; adjust its width and font in Settings → Dashboard → Terminal. The session stays alive when switching pages.
+- Terminal widget: add one from the layout editor and move it between pages like other widgets. Its height fills both rows; set its width (2–8 columns) in the layout editor and its font in Settings → Dashboard → Terminal. The session stays alive when switching pages.
 - Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
   all apply as they do on the Mac.
