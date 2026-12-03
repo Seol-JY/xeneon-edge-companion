@@ -17,7 +17,7 @@ struct TelemetryWidget: View {
     case .sensors: SensorsWidget(sensors: hub.sensors).retaining(.sensors)
     case .battery: BatteryWidget(battery: hub.battery, bluetooth: hub.bluetooth, sensors: hub.sensors).retaining(.battery).retaining(.bluetooth).retaining(.sensors)
     case .system: SystemWidget(id: slotID, system: hub.system, cpu: hub.cpu).retaining(.system).retaining(.cpu)
-    case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .discord, .homeTemperature, .web, .media, .spacer: EmptyView()
+    case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .weather, .discord, .homeTemperature, .web, .media, .spacer: EmptyView()
     }
   }
 }
@@ -61,7 +61,7 @@ private struct CPUWidget: View {
         Spacer(minLength: 0)
         HStack(alignment: .center, spacing: 20) {
           ZStack {
-            RingGauge(value: cpu.usage, tint: Theme.cpu, lineWidth: 11, gradient: [Theme.cpu.opacity(0.55), Theme.cpu, Color(red: 0.55, green: 0.95, blue: 0.85)])
+            RingGauge(value: cpu.usage, tint: Theme.cpu, lineWidth: 11, gradient: [Theme.cpu.opacity(0.55), Theme.cpu, Theme.cpuBright])
             VStack(spacing: 0) {
               Text(Format.percent(cpu.usage)).font(Theme.number(27, weight: .bold)).foregroundStyle(Theme.textPrimary)
               Text("CPU").font(Theme.text(12.5, weight: .semibold)).foregroundStyle(Theme.textTertiary)
@@ -125,6 +125,7 @@ private struct CoreBars: View {
   let tint: Color
 
   var body: some View {
+    let track = Theme.track
     Canvas { ctx, size in
       guard !values.isEmpty else { return }
       let gap: CGFloat = 4
@@ -133,7 +134,7 @@ private struct CoreBars: View {
       for (i, raw) in values.enumerated() {
         let v = CGFloat(min(max(raw, 0), 1))
         let x = CGFloat(i) * (w + gap)
-        ctx.fill(Path(roundedRect: CGRect(x: x, y: 0, width: w, height: size.height), cornerRadius: radius), with: .color(Theme.track))
+        ctx.fill(Path(roundedRect: CGRect(x: x, y: 0, width: w, height: size.height), cornerRadius: radius), with: .color(track))
         guard v > 0.01 else { continue }
         let h = max(size.height * v, radius * 2)
         let rect = CGRect(x: x, y: size.height - h, width: w, height: h)

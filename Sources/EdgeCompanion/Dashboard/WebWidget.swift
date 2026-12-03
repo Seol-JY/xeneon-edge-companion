@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 import WebKit
 
@@ -129,7 +130,6 @@ struct WebWidget: View {
 
   var body: some View {
     let address = store.settings.webURL
-    let shape = RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
     Group {
       if WebWidgetModel.url(from: address) == nil {
         WidgetCard {
@@ -142,13 +142,12 @@ struct WebWidget: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
       } else {
-        WebViewHost(webView: web.webView)
-          .background(Theme.card)
-          .clipShape(shape)
-          .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+        WebViewHost(webView: web.webView, corners: Theme.cardFrame.corners)
+          .background(CardSurface())
           .overlay {
             if let failure = web.failure { failureView(failure) }
           }
+          .clipShape(Theme.cardShape)
           .overlay(alignment: .topTrailing) {
             if web.awayFromHome { homeButton }
           }
@@ -184,7 +183,7 @@ struct WebWidget: View {
           .font(Theme.text(14, weight: .semibold))
           .padding(.horizontal, 16)
           .frame(height: 36)
-          .background(Capsule().fill(Color.white.opacity(0.12)))
+          .background(Capsule().fill(Theme.ink.opacity(0.12)))
           .contentShape(Capsule())
       }
       .buttonStyle(PressableStyle())
@@ -192,7 +191,7 @@ struct WebWidget: View {
     .foregroundStyle(Theme.textSecondary)
     .padding(20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Theme.card)
+    .background(Theme.surface)
   }
 }
 
@@ -200,19 +199,17 @@ struct WebWidget: View {
 /// the page down.
 private struct WebViewHost: NSViewRepresentable {
   let webView: WKWebView
+  let corners: CardFrame.Corners
 
-  func makeNSView(context: Context) -> NSView {
-    let container = NSView()
-    // Round the corners in AppKit: the web view is a native view SwiftUI's clip may not reach.
-    container.wantsLayer = true
-    container.layer?.cornerRadius = Theme.cornerRadius
-    container.layer?.cornerCurve = .continuous
-    container.layer?.masksToBounds = true
+  func makeNSView(context: Context) -> CardMaskedView {
+    let container = CardMaskedView()
+    container.corners = corners
     attach(to: container)
     return container
   }
 
-  func updateNSView(_ container: NSView, context: Context) {
+  func updateNSView(_ container: CardMaskedView, context: Context) {
+    container.corners = corners
     if webView.superview !== container { attach(to: container) }
   }
 

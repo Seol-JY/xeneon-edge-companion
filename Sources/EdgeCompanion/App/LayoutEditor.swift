@@ -112,7 +112,19 @@ struct LayoutEditor: View {
     VStack(alignment: .leading, spacing: 8) {
       sizeControls(slot)
       if slot.kind == .media { mediaControls(slot) }
+      if slot.kind.hasCardBackground { opacityControls(slot) }
     }
+  }
+
+  /// How see-through this widget's card is, whatever the theme.
+  @ViewBuilder private func opacityControls(_ slot: WidgetSlot) -> some View {
+    TransparencyRow(opacity: store.settings.cardOpacity(of: slot), isChanged: slot.cardOpacity != nil, reset: tr("테마대로", "Same as theme")) { opacity in
+      updatePage { page in
+        if let i = page.slots.firstIndex(where: { $0.id == slot.id }) { page.slots[i].cardOpacity = opacity }
+      }
+    }
+    Text(tr("투명도는 이 위젯에만 적용돼요. 모든 위젯의 투명도는 색상 탭에서 바꿔요.", "Transparency is for this widget only, in every theme. The Color tab sets all the widgets at once."))
+      .font(.caption).foregroundStyle(.secondary)
   }
 
   private func mediaControls(_ slot: WidgetSlot) -> some View {
@@ -261,6 +273,7 @@ extension WidgetKind {
     case .timer: return "timer"
     case .volume: return "speaker.wave.2.fill"
     case .sleep: return "moon.fill"
+    case .weather: return "cloud.sun.fill"
     case .discord: return "headphones"
     case .homeTemperature: return "thermometer.medium"
     case .web: return "globe"
