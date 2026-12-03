@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 import WebKit
 
@@ -21,10 +22,16 @@ final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WK
 
   private(set) var home: URL?
 
-  lazy var webView: EdgeWebView = {
+  /// For every page the widgets and their login window show.
+  static func configuration() -> WKWebViewConfiguration {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .default()
-    let view = EdgeWebView(frame: .zero, configuration: config)
+    config.userContentController.addUserScript(WKUserScript(source: StorageWriteLimit.script(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+    return config
+  }
+
+  lazy var webView: EdgeWebView = {
+    let view = EdgeWebView(frame: .zero, configuration: Self.configuration())
     view.navigationDelegate = self
     view.uiDelegate = self
     view.allowsMagnification = false
@@ -237,9 +244,7 @@ final class WebLoginWindow: NSObject, NSWindowDelegate {
       NSApp.activate(ignoringOtherApps: true)
       return
     }
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = .default()
-    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: config)
+    let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: WebWidgetModel.configuration())
     web.load(URLRequest(url: url))
     let window = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
     window.title = tr("웹페이지 위젯", "Web page widget") + " · " + (url.host ?? "")
