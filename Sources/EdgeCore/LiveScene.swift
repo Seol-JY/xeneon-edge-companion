@@ -118,7 +118,7 @@ public final class LiveRenderer: @unchecked Sendable {
     }
   }
 
-  private func pipeline(_ name: String) throws -> MTLRenderPipelineState {
+  func pipeline(_ name: String) throws -> MTLRenderPipelineState {
     let descriptor = MTLRenderPipelineDescriptor()
     descriptor.vertexFunction = library.makeFunction(name: "screen")
     guard let function = library.makeFunction(name: name) else { throw Failure.noFunction(name) }
@@ -153,6 +153,15 @@ public final class LiveRenderer: @unchecked Sendable {
 
   /// Fills `target` with the scene as it is `seconds` after its start.
   public func draw(_ scene: Loaded, at seconds: Double, into target: MTLTexture, with commands: MTLCommandBuffer) {
+    encode(scene, at: seconds, into: target, with: commands) { encoder, moment in
+      var frame = Frame(time: Float(moment.time), opacity: Float(moment.opacity))
+      encoder.setFragmentBytes(&frame, length: MemoryLayout<Frame>.size, index: 0)
+    }
+  }
+
+  /// `prepare` sets what the scene's function is told about each moment drawn.
+  func encode(_ scene: Loaded, at seconds: Double, into target: MTLTexture, with commands: MTLCommandBuffer,
+              prepare: (MTLRenderCommandEncoder, (time: Double, opacity: Double)) -> Void) {
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = target
     pass.colorAttachments[0].loadAction = .dontCare
@@ -162,8 +171,7 @@ public final class LiveRenderer: @unchecked Sendable {
     encoder.setFragmentTexture(scene.base ?? blank, index: 0)
     encoder.setFragmentTexture(grid, index: 1)
     for moment in LiveScene.moments(at: seconds) {
-      var frame = Frame(time: Float(moment.time), opacity: Float(moment.opacity))
-      encoder.setFragmentBytes(&frame, length: MemoryLayout<Frame>.size, index: 0)
+      prepare(encoder, moment)
       encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
     encoder.endEncoding()

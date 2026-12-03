@@ -34,7 +34,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
 - A weather widget: current weather, the next hours and the coming days for a place you pick in
-  Settings → Dashboard → Weather, in °C or °F. No account or API key is needed.
+  Settings → Dashboard → Weather, in °C or °F. Behind it is the sky there as it is now: falling rain or
+  snow, drifting clouds, fog, lightning, and the sun or moon for the time of day. No account or API key
+  is needed.
 - A Discord widget: shows when you're on a call with no setup.
   Linked to your own Discord application, it also shows the channel, who is in it and speaking,
   and controls Discord's mute, deafen and leave.
@@ -159,7 +161,7 @@ The Transparency slider below the themes goes from solid to clear and is remembe
 Default returns to the theme's own value. To change one widget only, click it in the widget layout in
 Settings → Dashboard; that value stays in every theme until you choose Same as theme. A card made
 clearer than the theme's own puts a soft halo behind its text. The terminal stays solid until you change
-the transparency, and a web page covers its whole card.
+the transparency, and a web page or the weather widget's sky covers its whole card.
 
 The themes marked ▶ have a moving background instead of a still image: drifting clouds and mist, rain,
 snow, a turning galaxy, signals on a circuit board, a grid rushing by. Moving backgrounds in the same place
@@ -168,6 +170,10 @@ by a web page or a solid terminal, and while the dashboard is hidden or the Edge
 they keep moving. They are drawn 15 to 30 times a second, depending on how fast they move. On an M4 the
 drawing took 0.5–3.5% of one CPU core in a test window and, depending on the theme, 0.3–7% of the GPU
 off screen. macOS's own work of putting them on the panel comes on top and isn't in these figures.
+
+The sky behind the weather widget looks the same in every theme. It moves and stands still by the same
+rules, at 10 to 30 frames a second. Sky background in Settings → Dashboard → Weather turns it off, and the
+widget stands on the theme's card again.
 
 | Family | Themes (☀︎ = light, ▶ = moving) |
 |---|---|
@@ -251,6 +257,8 @@ enough contrast, also over the images. `ThemeFrames.swift` describes each theme'
 The moving backgrounds are Metal shaders in `Resources/Themes/Live.metal`, one function per theme.
 `LiveScene.swift` says which themes have one and compiles them when first needed, so building the app
 doesn't take Xcode. The tests draw every scene at several moments and check the text over it.
+The weather widget's sky is in `Weather.metal`, and `WeatherScene.swift` turns the weather, the sun's
+height and the moon's phase at the place into what it draws.
 
 ```sh
 scripts/test.sh                                   # unit tests

@@ -1,7 +1,7 @@
 import EdgeCore
 import SwiftUI
 
-/// Settings → Dashboard → Weather: the place, found by name, and the unit.
+/// Settings → Dashboard → Weather: the place, found by name, the unit and the sky.
 struct WeatherSection: View {
   @ObservedObject private var store = SettingsStore.shared
   @State private var query = ""
@@ -38,6 +38,7 @@ struct WeatherSection: View {
         Text("°C").tag(WeatherUnit.celsius)
         Text("°F").tag(WeatherUnit.fahrenheit)
       }
+      Toggle(tr("하늘 배경", "Sky background"), isOn: $store.settings.weatherSky)
       HStack {
         Text(tr("검색어와 고른 지역의 좌표를 Open-Meteo로 보내요. Mac의 위치는 쓰지 않아요.",
                 "Your search and the chosen place's coordinates are sent to Open-Meteo. The Mac's location isn't used."))

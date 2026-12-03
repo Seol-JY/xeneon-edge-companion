@@ -181,6 +181,8 @@ struct AppSettings: Codable, Equatable {
   /// Place shown by the weather widget, picked from a search in Settings.
   var weatherPlace: WeatherPlace?
   var weatherUnit: WeatherUnit = .system
+  /// Whether the weather widget stands on the sky as it is at the place, instead of the theme's card.
+  var weatherSky = true
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
   /// Show each Mac notification banner across the dashboard for a moment.
@@ -239,6 +241,7 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
     weatherPlace = v(.weatherPlace, weatherPlace)
     weatherUnit = v(.weatherUnit, weatherUnit)
+    weatherSky = v(.weatherSky, weatherSky)
     discordClientID = v(.discordClientID, discordClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
