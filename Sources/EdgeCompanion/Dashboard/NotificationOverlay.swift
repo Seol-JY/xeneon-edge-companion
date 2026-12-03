@@ -19,8 +19,8 @@ struct NotificationOverlay: View {
       if let alert {
         // The views stay in place while hidden; only their opacity and scale animate, so nothing
         // is inserted or removed mid-fade.
-        BackdropBlur()
-          .overlay(Color.black.opacity(0.35))
+        BackdropBlur(isLight: Theme.isLight)
+          .overlay(Theme.scrim.opacity(0.35))
           .opacity(visible ? 1 : 0)
         AlertCard(alert: alert)
           .opacity(visible ? 1 : 0)
@@ -62,16 +62,19 @@ struct NotificationOverlay: View {
 
 /// macOS's own blur of whatever the dashboard draws underneath.
 private struct BackdropBlur: NSViewRepresentable {
+  let isLight: Bool
+
   func makeNSView(context: Context) -> NSVisualEffectView {
     let v = NSVisualEffectView()
     v.blendingMode = .withinWindow
     v.material = .fullScreenUI
     v.state = .active
-    v.appearance = NSAppearance(named: .darkAqua)
     return v
   }
 
-  func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+  func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+    nsView.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+  }
 }
 
 private struct AlertCard: View {
@@ -112,7 +115,7 @@ private struct AlertCard: View {
       .fixedSize(horizontal: false, vertical: true)
     }
     .fixedSize(horizontal: true, vertical: false)
-    .shadow(color: .black.opacity(0.4), radius: 12)
+    .shadow(color: Theme.scrim.opacity(0.4), radius: 12)
   }
 
   @ViewBuilder
@@ -125,7 +128,7 @@ private struct AlertCard: View {
     } else {
       // No app to take an icon from: a plain bell in a rounded tile.
       RoundedRectangle(cornerRadius: 28, style: .continuous)
-        .fill(Color.white.opacity(0.08))
+        .fill(Theme.ink.opacity(0.08))
         .padding(10)
         .overlay(
           Image(systemName: "bell.fill")

@@ -205,7 +205,7 @@ struct VolumeWidget: View {
           .foregroundStyle(output.id == audio.device?.id ? Theme.gpu : Theme.textPrimary)
           .padding(.horizontal, 12)
           .frame(height: 38)
-          .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(output.id == audio.device?.id ? 0.08 : 0.04)))
+          .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.ink.opacity(output.id == audio.device?.id ? 0.08 : 0.04)))
           .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -251,9 +251,9 @@ struct RoundButton: View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: size * 0.38, weight: .semibold))
-        .foregroundStyle(active ? Theme.background : Theme.textPrimary)
+        .foregroundStyle(active ? Theme.onAccent : Theme.textPrimary)
         .frame(width: size, height: size)
-        .background(Circle().fill(active ? Theme.textPrimary : Color.white.opacity(0.08)))
+        .background(Circle().fill(active ? Theme.textPrimary : Theme.ink.opacity(0.08)))
         .contentShape(Circle())
     }
     .buttonStyle(PressableStyle())
