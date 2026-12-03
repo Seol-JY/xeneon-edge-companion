@@ -27,6 +27,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case web
   /// A photo, GIF or video on loop (file in `AppSettings.mediaItems`).
   case media
+  /// The whole machine in one widget.
+  case monitor
+  /// Every temperature zone, chip clocks, energy use, and what the battery reports.
+  case temperatures, chipClocks, energy, batteryDetail
+  /// Memory pressure and swap, volumes and SSD health, ping and link, busiest apps, a list of checks.
+  case memoryPressure, storage, networkQuality, activity, diagnostics
   /// An empty cell for spacing.
   case spacer
   var id: String { rawValue }
@@ -39,6 +45,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   var usesOptions: Bool {
     switch self {
     case .web, .terminal, .launcher: return true
+    case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return true
     default: return false
     }
   }
@@ -47,7 +54,13 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   var minimumSize: WidgetSize { self == .terminal ? .large : .small }
 
   /// Footprint when added from the layout editor.
-  var initialSize: WidgetSize { self == .terminal ? WidgetSize(columns: 4, rows: 2) : .small }
+  var initialSize: WidgetSize {
+    switch self {
+    case .terminal, .monitor: return WidgetSize(columns: 4, rows: 2)
+    case .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return .wide
+    default: return .small
+    }
+  }
 
   /// Kinds from earlier versions, folded into the current ones (nil: dropped).
   static func migrating(_ raw: String) -> WidgetKind? {
@@ -248,7 +261,7 @@ struct AppSettings: Codable, Equatable {
     }
     unplacedOptions = v(.unplacedOptions, unplacedOptions)
     if let sharedOptions {
-      for kind in WidgetKind.allCases where kind.usesOptions { unplacedOptions[kind.rawValue] = sharedOptions }
+      for kind in [WidgetKind.web, .terminal, .launcher] { unplacedOptions[kind.rawValue] = sharedOptions }
       for p in pages.indices {
         for s in pages[p].slots.indices where pages[p].slots[s].kind.usesOptions {
           pages[p].slots[s].options = sharedOptions

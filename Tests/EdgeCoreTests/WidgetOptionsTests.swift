@@ -26,6 +26,7 @@ import Testing
     #expect(options.launcherItems.map(\.target) == ["com.apple.mail"])
     // The session the one terminal had so far.
     #expect(options.terminalSession == "edge")
+    #expect(options.alarms == AlarmSettings() && options.pingTarget == .off)
   }
 
   @Test func anEmptiedLauncherStaysEmpty() throws {
@@ -48,6 +49,9 @@ import Testing
     options.webURL = "example.com"
     options.terminalSession = "edge-2"
     options.launcherItems.removeLast()
+    options.alarms[.cpuTemperature].warning = 80
+    options.pingTarget = .router
+    options.activitySort = .energy
     #expect(try JSONDecoder().decode(WidgetOptions.self, from: JSONEncoder().encode(options)) == options)
   }
 }

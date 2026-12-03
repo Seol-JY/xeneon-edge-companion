@@ -28,6 +28,11 @@ public struct WidgetOptions: Codable, Equatable, Sendable {
     LauncherItem(title: "Activity Monitor", target: "com.apple.ActivityMonitor"),
     LauncherItem(title: "System Settings", target: "com.apple.systempreferences"),
   ]
+  /// The limits of a monitor and what it does when one is crossed.
+  public var alarms = AlarmSettings()
+  /// What the network quality widget pings; nothing until the user picks something.
+  public var pingTarget = PingTarget.off
+  public var activitySort = ActivitySort.cpu
 
   public init() {}
 
@@ -42,6 +47,9 @@ public struct WidgetOptions: Codable, Equatable, Sendable {
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     terminalSession = v(.terminalSession, terminalSession)
     launcherItems = v(.launcherItems, launcherItems)
+    alarms = v(.alarms, alarms)
+    pingTarget = v(.pingTarget, pingTarget)
+    activitySort = v(.activitySort, activitySort)
   }
 
   /// The one set all widgets shared in earlier versions, saved under the same names among the app's

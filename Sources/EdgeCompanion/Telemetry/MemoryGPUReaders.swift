@@ -12,11 +12,14 @@ final class MemoryReader: TelemetryReader {
   private let total: UInt64 = ProcessInfo.processInfo.physicalMemory
   private let pageSize = UInt64(vm_kernel_page_size)
   private var history = HistoryBuffer()
+  private var historyShortage = HistoryBuffer()
+  private var historySwap = HistoryBuffer()
+  private var previousSwap: (pagesIn: UInt64, pagesOut: UInt64, time: UInt64)?
 
   init(model: MemoryModel) { self.model = model }
 
-  func reset() {}
-  func deactivate() {}
+  func reset() { previousSwap = nil }
+  func deactivate() { previousSwap = nil }
 
   func sample(tick: Int, now: UInt64) {
     guard tick % 2 == 0 else { return }
@@ -50,6 +53,21 @@ final class MemoryReader: TelemetryReader {
     default: pressure = .normal
     }
 
+    // What Activity Monitor's pressure graph follows: the share of memory the kernel can still give out.
+    let shortage = Sysctl.int32("kern.memorystatus_level").map { 1 - Double(min(max($0, 0), 100)) / 100 }
+    let dt = previousSwap.map { seconds(from: $0.time, to: now) } ?? 0
+    func swapRate(_ pages: UInt64, _ before: UInt64?) -> Double {
+      guard let before, dt > 0.2, pages >= before else { return 0 }
+      return Double((pages - before) * ps) / dt
+    }
+    let swapIn = swapRate(stats.swapins, previousSwap?.pagesIn), swapOut = swapRate(stats.swapouts, previousSwap?.pagesOut)
+    previousSwap = (stats.swapins, stats.swapouts, now)
+    let held = Double(stats.total_uncompressed_pages_in_compressor)
+    let ratio = stats.compressor_page_count > 0 ? (held / Double(stats.compressor_page_count) * 10).rounded() / 10 : nil
+    if let shortage { historyShortage.append(shortage) }
+    historySwap.append(swapIn + swapOut)
+    let histShortage = historyShortage.values, histSwap = historySwap.values
+
     history.append(total > 0 ? Double(used) / Double(total) : 0)
     let hist = history.values
     let total = self.total
@@ -68,6 +86,12 @@ final class MemoryReader: TelemetryReader {
       }
       model.update(\.pressure, pressure)
       model.history = hist
+      model.update(\.shortage, shortage)
+      model.update(\.swapInPerSecond, swapIn)
+      model.update(\.swapOutPerSecond, swapOut)
+      model.update(\.compressionRatio, ratio)
+      model.historyShortage = histShortage
+      model.historySwap = histSwap
     }
   }
 }
@@ -120,6 +144,7 @@ final class GPUReader: TelemetryReader {
     let util = pct("Device Utilization %") ?? pct("GPU Activity(%)")
     let renderer = pct("Renderer Utilization %")
     let tiler = pct("Tiler Utilization %")
+    let memoryInUse = (stats["In use system memory"] as? NSNumber)?.uint64Value
     if let util { history.append(util) }
     let hist = history.values
     let model = self.model
@@ -127,6 +152,7 @@ final class GPUReader: TelemetryReader {
       model.update(\.utilization, util)
       model.update(\.rendererUtilization, renderer)
       model.update(\.tilerUtilization, tiler)
+      model.update(\.memoryInUse, memoryInUse)
       if util != nil { model.history = hist }
     }
   }

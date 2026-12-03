@@ -312,6 +312,8 @@ private struct WidgetSection: View {
     case .launcher: LauncherSection(options: options)
     case .aiUsage: UsageSection()
     case .discord: DiscordSection(store: store)
+    case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics:
+      MonitorSection(kind: slot.kind, options: options)
     case .clock, .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature, .spacer:
       Section(slot.kind.title) {
         Text(tr("이 위젯은 크기와 위치 말고는 설정이 없어요.", "This widget has no settings besides its size and place."))
@@ -342,6 +344,16 @@ extension WidgetKind {
     case .homeTemperature: return tr("실내 온도", "Room temperature")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")
+    case .monitor: return tr("시스템 모니터", "System monitor")
+    case .temperatures: return tr("온도 센서", "Temperature sensors")
+    case .chipClocks: return tr("칩 클럭", "Chip clocks")
+    case .energy: return tr("전력 흐름", "Power flow")
+    case .memoryPressure: return tr("메모리 압박", "Memory pressure")
+    case .storage: return tr("저장 장치", "Storage")
+    case .networkQuality: return tr("네트워크 품질", "Network quality")
+    case .activity: return tr("앱 활동", "App activity")
+    case .batteryDetail: return tr("배터리 상세", "Battery detail")
+    case .diagnostics: return tr("진단", "Diagnostics")
     case .spacer: return tr("빈 공간", "Empty space")
     }
   }

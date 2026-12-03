@@ -7,11 +7,15 @@ import Foundation
 final class SensorsReader: TelemetryReader {
   private var temperatureHistory = HistoryBuffer()
   private var powerHistory = HistoryBuffer()
+  private var gpuHistory = HistoryBuffer()
+  private var zoneHistories: [ThermalZone.Kind: HistoryBuffer] = [:]
   struct Keys {
     var cpu: [UInt32] = []
     var gpu: [UInt32] = []
     var fans: [UInt32] = []
     var hasPower = false
+    var hasAdapterPower = false
+    var zones: [ThermalZone.Kind: [UInt32]] = [:]
   }
 
   private let model: SensorsModel
@@ -22,6 +26,7 @@ final class SensorsReader: TelemetryReader {
   private(set) var discoveryMillis: Double = 0
   static let validTemperature: ClosedRange<Float> = 0.001...130
   private static let power = SMCConnection.fourCC("PSTR")
+  private static let adapterPower = SMCConnection.fourCC("PDTR")
 
   init(model: SensorsModel) { self.model = model }
 
@@ -35,16 +40,29 @@ final class SensorsReader: TelemetryReader {
     if keys == nil { keys = discover(smc) }
     guard let keys else { return }
 
+    // Zones share sensors with the CPU and GPU averages; each is read once.
+    var temperatures: [UInt32: Float] = [:]
+    for k in Set(keys.cpu + keys.gpu + keys.zones.values.joined()) {
+      if let v = smc.readFloat(k), Self.validTemperature.contains(v) { temperatures[k] = v }
+    }
     var cpuSum: Float = 0, cpuMax: Float = 0, cpuN = 0
     for k in keys.cpu {
-      guard let v = smc.readFloat(k), Self.validTemperature.contains(v) else { continue }
+      guard let v = temperatures[k] else { continue }
       cpuSum += v; cpuN += 1; cpuMax = max(cpuMax, v)
     }
     var gpuSum: Float = 0, gpuN = 0
     for k in keys.gpu {
-      guard let v = smc.readFloat(k), Self.validTemperature.contains(v) else { continue }
+      guard let v = temperatures[k] else { continue }
       gpuSum += v; gpuN += 1
     }
+    let zones: [ThermalZone] = ThermalZone.Kind.allCases.compactMap { kind in
+      let values = (keys.zones[kind] ?? []).compactMap { temperatures[$0] }.map(Double.init)
+      guard let hottest = values.max() else { return nil }
+      let average = (values.reduce(0, +) / Double(values.count) * 10).rounded() / 10
+      zoneHistories[kind, default: HistoryBuffer()].append(average)
+      return ThermalZone(kind: kind, average: average, hottest: (hottest * 10).rounded() / 10, history: zoneHistories[kind]?.values ?? [])
+    }
+    let adapter = keys.hasAdapterPower ? smc.readFloat(Self.adapterPower).flatMap { (0 ..< 1000).contains($0) ? (Double($0) * 10).rounded() / 10 : nil } : nil
     let fans: [Int] = keys.fans.compactMap { k in
       guard let v = smc.readFloat(k), v.isFinite, v >= 0, v < 20_000 else { return nil }
       return Int(v.rounded())
@@ -59,6 +77,8 @@ final class SensorsReader: TelemetryReader {
     let cpuCount = keys.cpu.count, gpuCount = keys.gpu.count
     if let cpuAvg { temperatureHistory.append(cpuAvg) }
     if let power { powerHistory.append(power) }
+    if let gpuAvg { gpuHistory.append(gpuAvg) }
+    let gpuHist = gpuHistory.values
     let tempHist = temperatureHistory.values, powerHist = powerHistory.values
     let model = self.model
     publishOnMain {
@@ -69,6 +89,9 @@ final class SensorsReader: TelemetryReader {
       model.update(\.systemPowerWatts, power)
       model.update(\.cpuTemperatureHistory, tempHist)
       model.update(\.powerHistory, powerHist)
+      model.update(\.gpuTemperatureHistory, gpuHist)
+      model.update(\.zones, zones)
+      model.update(\.adapterPowerWatts, adapter)
       model.update(\.cpuSensorCount, cpuCount)
       model.update(\.gpuSensorCount, gpuCount)
     }
@@ -88,6 +111,9 @@ final class SensorsReader: TelemetryReader {
         continue
       }
       guard c0 == UInt8(ascii: "T") else { continue }
+      if let zone = Self.zone(SMCConnection.string(key)), let v = smc.readFloat(key), Self.zoneTemperature.contains(v) {
+        result.zones[zone, default: []].append(key)
+      }
       let isCPU = c1 == UInt8(ascii: "p") || c1 == UInt8(ascii: "e") || c1 == UInt8(ascii: "s")
       let isGPU = c1 == UInt8(ascii: "g")
       guard isCPU || isGPU else { continue }
@@ -103,6 +129,29 @@ final class SensorsReader: TelemetryReader {
     }
     result.fans.sort()
     result.hasPower = smc.readFloat(Self.power) != nil
+    result.hasAdapterPower = smc.readFloat(Self.adapterPower) != nil
     return result
+  }
+
+  /// Unused keys of a zone read as 0, 5 or other placeholders.
+  private static let zoneTemperature: ClosedRange<Float> = 8...125
+
+  /// The part of the Mac an SMC temperature key belongs to, for the keys whose meaning is known from
+  /// exelban/stats Modules/Sensors/values.swift (MIT). Others are left out rather than guessed at.
+  private static func zone(_ key: String) -> ThermalZone.Kind? {
+    switch key {
+    case "Ts0P", "Ts1P": return .enclosure
+    case "TB0T", "TB1T", "TB2T": return .battery
+    case "TW0P": return .wifi
+    case "TCHP": return .charger
+    case "TaLP", "TaRF": return .airflow
+    case "TH0x", "TH0a", "TH0b": return .ssd
+    default: break
+    }
+    if key.hasPrefix("Tp") { return .performanceCores }
+    if key.hasPrefix("Te") { return .efficiencyCores }
+    if key.hasPrefix("Tg") { return .gpu }
+    if key.hasPrefix("Tm") { return .memory }
+    return nil
   }
 }

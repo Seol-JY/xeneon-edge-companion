@@ -18,6 +18,7 @@ struct TelemetryWidget: View {
     case .battery: BatteryWidget(battery: hub.battery, bluetooth: hub.bluetooth, sensors: hub.sensors).retaining(.battery).retaining(.bluetooth).retaining(.sensors)
     case .system: SystemWidget(id: slotID, system: hub.system, cpu: hub.cpu).retaining(.system).retaining(.cpu)
     case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .discord, .homeTemperature, .web, .media, .spacer: EmptyView()
+    case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: EmptyView()
     }
   }
 }
@@ -119,7 +120,7 @@ private struct ClusterCores: View {
   }
 }
 
-private struct CoreBars: View {
+struct CoreBars: View {
   let values: [Double]
   let tint: Color
 

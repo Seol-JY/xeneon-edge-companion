@@ -252,6 +252,16 @@ extension WidgetKind {
     case .homeTemperature: return "thermometer.medium"
     case .web: return "globe"
     case .media: return "photo.on.rectangle.angled"
+    case .monitor: return "gauge.with.dots.needle.67percent"
+    case .temperatures: return "thermometer.high"
+    case .chipClocks: return "waveform.path.ecg"
+    case .energy: return "bolt.circle"
+    case .memoryPressure: return "gauge.with.dots.needle.33percent"
+    case .storage: return "internaldrive"
+    case .networkQuality: return "point.3.connected.trianglepath.dotted"
+    case .activity: return "list.bullet.rectangle"
+    case .batteryDetail: return "battery.75percent"
+    case .diagnostics: return "stethoscope"
     case .spacer: return "square.dashed"
     }
   }

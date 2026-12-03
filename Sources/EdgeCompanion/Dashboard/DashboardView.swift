@@ -29,6 +29,11 @@ struct DashboardView: View {
     GeometryReader { geo in
       pages(s, width: geo.size.width)
     }
+    .overlay {
+      AlarmBanner(visible: s.pages.indices.contains(page) ? s.pages[page].slots : s.pages.last?.slots ?? []) { id in
+        if let target = s.pages.firstIndex(where: { $0.slots.contains { $0.id == id } }) { go(to: target, count: s.pages.count) }
+      }
+    }
     .overlay { NotificationOverlay() }
     .background(Theme.background)
     .preferredColorScheme(.dark)
@@ -106,6 +111,7 @@ struct PageGrid: View {
           WidgetHost(slot: slot)
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
+            .overlay { if !slot.kind.alarmMetrics.isEmpty { AlarmEdge(slotID: slot.id) } }
             .offset(x: floor(frame.minX), y: floor(frame.minY))
         }
       }
@@ -148,6 +154,16 @@ struct WidgetHost: View {
     case .homeTemperature: HomeTemperatureWidget()
     case .web: WebWidget(address: slot.options.webURL, zoom: slot.options.webZoom, web: .of(slot.id))
     case .media: MediaWidget(slotID: slot.id)
+    case .monitor: MonitorWidget(slot: slot)
+    case .temperatures: TemperaturesWidget(slot: slot)
+    case .chipClocks: ChipClocksWidget(slot: slot)
+    case .energy: EnergyWidget(slot: slot)
+    case .memoryPressure: MemoryPressureWidget(slot: slot)
+    case .storage: StorageWidget(slot: slot)
+    case .networkQuality: NetworkQualityWidget(slot: slot)
+    case .activity: ActivityWidget(slot: slot)
+    case .batteryDetail: BatteryDetailWidget(slot: slot)
+    case .diagnostics: DiagnosticsWidget(slot: slot)
     case .spacer: Color.clear
     default: TelemetryWidget(kind: slot.kind, slotID: slot.id)
     }

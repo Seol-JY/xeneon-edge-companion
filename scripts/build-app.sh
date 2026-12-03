@@ -45,6 +45,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>ATSApplicationFontsPath</key><string>Fonts</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Shows what Apple Music is playing on the Edge, with its artwork and playback controls.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Pings your router to show its latency on the Edge, if you turn that on in a Network quality widget.</string>
   <key>NSHumanReadableCopyright</key><string>Unofficial companion app for the Corsair XENEON EDGE. MIT License.</string>
 </dict>
 </plist>

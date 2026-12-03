@@ -26,6 +26,12 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- Ten machine monitors with dials, charts and bars. "System monitor" shows the whole Mac in one
+  widget, from 1×1 to the full panel. The others go deeper: temperature sensors, chip clocks, power
+  flow, memory pressure, storage and SSD health, network quality, app activity, battery detail and
+  diagnostics.
+- Each monitor has its own warning and critical limits. Past one, the whole widget flashes amber or
+  red and names the reading; a sound and a banner while another page is showing are optional.
 - Any widget can be placed as often as you like. Web pages, launchers, terminals, timers and photo or
   video widgets each have their own settings and content.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
@@ -50,7 +56,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - The panel is recognized by its serial number; settings are applied again after reconnecting
   or waking from sleep.
 - Uses about 1–2% of one CPU core while the dashboard is visible, and stops sampling while the
-  Edge is asleep or unplugged.
+  Edge is asleep or unplugged. With the system monitor on screen it is about 4%. Monitors share their
+  readers, so more of them add little.
 - English and Korean UI.
 
 ## Widgets
@@ -94,6 +101,7 @@ Permissions requested on first launch:
 | Input Monitoring | Reading the touch controller |
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
+| Local Network | Pinging your router. Asked when a Network quality widget is set to ping the router |
 
 ## Usage
 
@@ -118,6 +126,14 @@ display mode, applies color presets and opens Settings.
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
+- Monitors: click a monitor's tile in the widget layout to set a warning and a critical limit for each
+  reading, how long it has to stay past the limit, the sound and the banner. Coloured marks on the
+  gauges and dashed lines in the charts show the limits. Tap a flashing widget to silence it until its
+  level changes. Limits of CPU load, GPU load, system power, disk latency and single apps start
+  switched off. They are checked while the dashboard is visible, for the widgets on every page.
+  Readings a Mac doesn't report show "—" or are left out; on macOS 27 the chip no longer reports the
+  power of its CPU, Neural Engine and memory.
+- Network quality widget: it pings nothing until you pick the router or the internet (1.1.1.1).
 - Terminal widget: its height fills both rows; set its width (2–8 columns) and font size by clicking its tile in the widget layout. The session stays alive when switching pages.
 - Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
@@ -162,14 +178,17 @@ MonitorControl.
   Their contents stay on this Mac.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
+- The machine monitors read everything on this Mac and send nothing, with one exception you turn on:
+  a Network quality widget can ping your router, or Cloudflare's 1.1.1.1, every 2 seconds. Of crash and
+  panic reports only the file names and dates are read. The name of your Wi-Fi network isn't read.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
 - Settings are stored in user defaults and logs in `~/Library/Logs/EdgeCompanion`.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
-- Some features use private macOS APIs (DDC through `IOAVService`, hiding the cursor from the
-  background). They are optional, and the app keeps working if they fail.
+- Some features use private macOS APIs (DDC through `IOAVService`, chip clocks through IOReport, hiding
+  the cursor from the background). They are optional, and the app keeps working if they fail.
 
 ## FAQ
 

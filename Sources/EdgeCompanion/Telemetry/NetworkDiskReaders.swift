@@ -13,7 +13,13 @@ final class NetworkReader: TelemetryReader {
   private var monitor: NWPathMonitor?
   private var interfaceName: String?
   private var interfaceIndex: UInt32 = 0
-  private var previous: (inBytes: UInt64, outBytes: UInt64, time: UInt64)?
+  private struct Counters {
+    var inBytes: UInt64, outBytes: UInt64
+    var inPackets: UInt64, outPackets: UInt64
+    var errors: UInt64, drops: UInt64
+    var linkSpeed: UInt64
+  }
+  private var previous: (counters: Counters, time: UInt64)?
   private var historyIn = HistoryBuffer()
   private var historyOut = HistoryBuffer()
   private var buffer = [UInt8](repeating: 0, count: 512)
@@ -72,13 +78,16 @@ final class NetworkReader: TelemetryReader {
   func sample(tick: Int, now: UInt64) {
     if monitor == nil { startMonitor() }
     guard interfaceIndex != 0, let counters = readCounters(index: interfaceIndex) else { return }
-    defer { previous = (counters.0, counters.1, now) }
-    guard let prev = previous else { return }
-    let dt = seconds(from: prev.time, to: now)
+    defer { previous = (counters, now) }
+    guard let (prev, prevTime) = previous else { return }
+    let dt = seconds(from: prevTime, to: now)
     guard dt > 0.2 else { return }
     // Counters can reset when an interface goes down; treat a decrease as a new baseline.
-    let rateIn = counters.0 >= prev.inBytes ? Double(counters.0 - prev.inBytes) / dt : 0
-    let rateOut = counters.1 >= prev.outBytes ? Double(counters.1 - prev.outBytes) / dt : 0
+    func rate(_ key: KeyPath<Counters, UInt64>) -> Double {
+      counters[keyPath: key] >= prev[keyPath: key] ? Double(counters[keyPath: key] - prev[keyPath: key]) / dt : 0
+    }
+    let rateIn = rate(\.inBytes), rateOut = rate(\.outBytes)
+    let packetsIn = rate(\.inPackets).rounded(), packetsOut = rate(\.outPackets).rounded()
     historyIn.append(rateIn)
     historyOut.append(rateOut)
     let hIn = historyIn.values, hOut = historyOut.values
@@ -88,29 +97,37 @@ final class NetworkReader: TelemetryReader {
     publishOnMain {
       model.update(\.bytesInPerSecond, rateIn)
       model.update(\.bytesOutPerSecond, rateOut)
-      model.update(\.totalIn, counters.0)
-      model.update(\.totalOut, counters.1)
+      model.update(\.totalIn, counters.inBytes)
+      model.update(\.totalOut, counters.outBytes)
+      model.update(\.packetsInPerSecond, packetsIn)
+      model.update(\.packetsOutPerSecond, packetsOut)
+      model.update(\.errors, counters.errors)
+      model.update(\.drops, counters.drops)
+      model.update(\.linkSpeed, counters.linkSpeed > 0 ? counters.linkSpeed : nil)
       model.historyIn = hIn
       model.historyOut = hOut
       if refreshIP { model.update(\.localIPv4, ip) }
     }
   }
 
-  /// (ibytes, obytes) for one interface index.
-  private func readCounters(index: UInt32) -> (UInt64, UInt64)? {
+  private func readCounters(index: UInt32) -> Counters? {
     var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, Int32(index)]
     var size = 0
     guard sysctl(&mib, u_int(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return nil }
     if buffer.count < size { buffer = [UInt8](repeating: 0, count: size * 2) }
     guard sysctl(&mib, u_int(mib.count), &buffer, &size, nil, 0) == 0 else { return nil }
-    return buffer.withUnsafeBytes { raw -> (UInt64, UInt64)? in
+    return buffer.withUnsafeBytes { raw -> Counters? in
       var offset = 0
       while offset + MemoryLayout<if_msghdr>.size <= size {
         let header = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
         guard header.ifm_msglen > 0 else { return nil }
         if Int32(header.ifm_type) == RTM_IFINFO2, offset + MemoryLayout<if_msghdr2>.size <= size {
           let h2 = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
-          if UInt32(h2.ifm_index) == index { return (h2.ifm_data.ifi_ibytes, h2.ifm_data.ifi_obytes) }
+          if UInt32(h2.ifm_index) == index {
+            let d = h2.ifm_data
+            return Counters(inBytes: d.ifi_ibytes, outBytes: d.ifi_obytes, inPackets: d.ifi_ipackets, outPackets: d.ifi_opackets,
+                            errors: d.ifi_ierrors + d.ifi_oerrors, drops: d.ifi_iqdrops, linkSpeed: d.ifi_baudrate)
+          }
         }
         offset += Int(header.ifm_msglen)
       }
@@ -144,9 +161,17 @@ final class DiskReader: TelemetryReader {
   /// Retained IOBlockStorageDriver objects backing the boot volume (usually exactly one).
   private var drivers: [io_registry_entry_t] = []
   private var resolved = false
-  private var previous: (read: UInt64, write: UInt64, time: UInt64)?
+  private struct Counters {
+    var read: UInt64 = 0, write: UInt64 = 0
+    var reads: UInt64 = 0, writes: UInt64 = 0
+    /// Nanoseconds spent on all operations.
+    var busy: UInt64 = 0
+  }
+  private var previous: (counters: Counters, time: UInt64)?
   private var historyRead = HistoryBuffer()
   private var historyWrite = HistoryBuffer()
+  private var historyOperations = HistoryBuffer()
+  private var historyLatency = HistoryBuffer()
 
   init(model: DiskModel) { self.model = model }
 
@@ -159,19 +184,31 @@ final class DiskReader: TelemetryReader {
     if !resolved { resolveDrivers(); resolved = true }
     guard !drivers.isEmpty else { return }
 
-    var read: UInt64 = 0, write: UInt64 = 0
+    var counters = Counters()
     for d in drivers {
       guard let stats = IORegistryEntryCreateCFProperty(d, kIOBlockStorageDriverStatisticsKey as CFString, kCFAllocatorDefault, 0)?
         .takeRetainedValue() as? [String: Any] else { continue }
-      read &+= (stats[kIOBlockStorageDriverStatisticsBytesReadKey] as? NSNumber)?.uint64Value ?? 0
-      write &+= (stats[kIOBlockStorageDriverStatisticsBytesWrittenKey] as? NSNumber)?.uint64Value ?? 0
+      func value(_ key: String) -> UInt64 { (stats[key] as? NSNumber)?.uint64Value ?? 0 }
+      counters.read &+= value(kIOBlockStorageDriverStatisticsBytesReadKey)
+      counters.write &+= value(kIOBlockStorageDriverStatisticsBytesWrittenKey)
+      counters.reads &+= value(kIOBlockStorageDriverStatisticsReadsKey)
+      counters.writes &+= value(kIOBlockStorageDriverStatisticsWritesKey)
+      counters.busy &+= value(kIOBlockStorageDriverStatisticsTotalReadTimeKey) &+ value(kIOBlockStorageDriverStatisticsTotalWriteTimeKey)
     }
-    defer { previous = (read, write, now) }
-    guard let prev = previous else { return }
-    let dt = seconds(from: prev.time, to: now)
+    defer { previous = (counters, now) }
+    guard let (prev, prevTime) = previous else { return }
+    let dt = seconds(from: prevTime, to: now)
     guard dt > 0.2 else { return }
-    let r = read >= prev.read ? Double(read - prev.read) / dt : 0
-    let w = write >= prev.write ? Double(write - prev.write) / dt : 0
+    func change(_ key: KeyPath<Counters, UInt64>) -> Double {
+      counters[keyPath: key] >= prev[keyPath: key] ? Double(counters[keyPath: key] - prev[keyPath: key]) : 0
+    }
+    let r = change(\.read) / dt, w = change(\.write) / dt
+    let reads = (change(\.reads) / dt).rounded(), writes = (change(\.writes) / dt).rounded()
+    let operations = change(\.reads) + change(\.writes)
+    let latency = operations > 0 ? (change(\.busy) / operations / 1e4).rounded() / 100 : nil
+    historyOperations.append(reads + writes)
+    historyLatency.append(latency ?? 0)
+    let ho = historyOperations.values, hl = historyLatency.values
     historyRead.append(r)
     historyWrite.append(w)
     let hr = historyRead.values, hw = historyWrite.values
@@ -181,6 +218,11 @@ final class DiskReader: TelemetryReader {
       model.update(\.writeBytesPerSecond, w)
       model.historyRead = hr
       model.historyWrite = hw
+      model.update(\.readsPerSecond, reads)
+      model.update(\.writesPerSecond, writes)
+      model.update(\.latency, latency)
+      model.historyOperations = ho
+      model.historyLatency = hl
     }
   }
 
