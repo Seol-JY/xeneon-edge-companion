@@ -59,6 +59,8 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
   var id = UUID()
   var kind: WidgetKind
   var size: WidgetSize = .small
+  /// Where the user put the widget; nil until something on its page is changed, see `DashboardPage.placements`.
+  var spot: GridSpot?
 
   init(id: UUID = UUID(), kind: WidgetKind, size: WidgetSize = .small) {
     self.id = id
@@ -66,7 +68,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.size = size
   }
 
-  private enum CodingKeys: String, CodingKey { case id, kind, size }
+  private enum CodingKeys: String, CodingKey { case id, kind, size, spot }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -77,10 +79,11 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.kind = kind
     id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
     size = (try? c.decodeIfPresent(WidgetSize.self, forKey: .size)) ?? .small
+    spot = try? c.decodeIfPresent(GridSpot.self, forKey: .spot)
   }
 }
 
-/// A swipeable dashboard page; widgets pack into its 8 × 2 grid in order.
+/// A swipeable dashboard page; its widgets sit anywhere on an 8 × 2 grid.
 struct DashboardPage: Codable, Equatable, Identifiable {
   var id = UUID()
   var slots: [WidgetSlot]
@@ -90,7 +93,35 @@ struct DashboardPage: Codable, Equatable, Identifiable {
     self.slots = slots
   }
 
-  /// Whether the page still has room after adding a widget, or after giving one a new size.
+  /// Where the widgets are. Ones without a spot, as saved by earlier versions, follow one another in order.
+  var placements: [GridLayout.Placement] {
+    GridLayout.place(slots.map(\.size), at: slots.map(\.spot)) ?? []
+  }
+
+  /// Takes over a new arrangement of the page's widgets.
+  mutating func arrange(_ placements: [GridLayout.Placement]) {
+    for p in placements where slots.indices.contains(p.index) {
+      slots[p.index].size = p.size
+      slots[p.index].spot = p.spot
+    }
+  }
+
+  /// Puts a widget at the first free spot, or where it disturbs the others least.
+  mutating func add(_ slot: WidgetSlot) {
+    let placed = GridLayout.adding(slot.size, index: slots.count, to: placements)
+    slots.append(slot)
+    arrange(placed ?? [])
+  }
+
+  /// Takes a widget off; the others stay where they are.
+  mutating func remove(at index: Int) -> WidgetSlot {
+    arrange(placements)
+    var slot = slots.remove(at: index)
+    slot.spot = nil
+    return slot
+  }
+
+  /// Whether the page has room for another widget, or for a new size of one, if need be by moving others.
   func hasRoom(for size: WidgetSize, replacing id: UUID? = nil) -> Bool {
     GridLayout.pack(slots.filter { $0.id != id }.map(\.size) + [size]) != nil
   }

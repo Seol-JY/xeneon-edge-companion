@@ -102,7 +102,7 @@ struct PageGrid: View {
     GeometryReader { geo in
       let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
       ZStack(alignment: .topLeading) {
-        ForEach(GridLayout.pack(page.slots.map(\.size)) ?? [], id: \.index) { p in
+        ForEach(page.placements, id: \.index) { p in
           let frame = cells.frame(p)
           WidgetHost(slot: page.slots[p.index])
             .frame(width: floor(frame.width), height: floor(frame.height))
