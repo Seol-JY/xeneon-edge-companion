@@ -13,9 +13,13 @@ import SwiftUI
   private(set) var cardOpacity: Double?
   /// Whether themes that have a moving background may use it.
   private(set) var isLive = true
+  /// Whose sky takes the place of the theme's background, if any.
+  private(set) var skyPlace: WeatherPlace?
 
   func apply(_ settings: AppSettings) {
-    if settings.theme != palette.theme.id { palette = ThemePalette(.theme(settings.theme)) }
+    let place = settings.activeSkyPlace
+    if settings.theme != palette.theme.id || (place == nil) != (skyPlace == nil) { palette = ThemePalette(settings.dashboardTheme) }
+    if place != skyPlace { skyPlace = place }
     if settings.themeOpacity != cardOpacity { cardOpacity = settings.themeOpacity }
     if settings.liveBackgrounds != isLive { isLive = settings.liveBackgrounds }
   }

@@ -4,27 +4,40 @@ import SwiftUI
 /// Current weather and forecast for the place chosen in Settings. A 1×1 shows the current weather and
 /// the next hours; wider cards add the coming days as columns, two-row cards list the week with temperature ranges.
 struct WeatherWidget: View {
-  @ObservedObject private var model = WeatherModel.shared
   @ObservedObject private var store = SettingsStore.shared
+
+  var body: some View {
+    let s = store.settings
+    if let place = s.weatherPlace {
+      // A new identity for another place, so each forecast is released by the view that retained it.
+      PlaceWeather(place: place, fahrenheit: s.weatherUnit.isFahrenheit, showsSky: s.weatherSky, model: .at(place)).id(place)
+    } else {
+      WidgetCard {
+        WeatherMessage(text: tr("설정 → 대시보드 → 날씨에서 지역을 골라 주세요", "Choose a place in Settings → Dashboard → Weather"))
+      }
+    }
+  }
+}
+
+private struct PlaceWeather: View {
+  let place: WeatherPlace
+  let fahrenheit: Bool
+  let showsSky: Bool
+  @ObservedObject var model: WeatherModel
   @Environment(\.cardOpacity) private var cardOpacity
 
   var body: some View {
-    let place = store.settings.weatherPlace
-    let sky = store.settings.weatherSky && place != nil ? model.forecast?.current : nil
+    let sky = showsSky ? model.forecast?.current : nil
     WidgetCard {
-      if let place, let sky { WeatherSky(place: place, current: sky) }
+      if let sky { WeatherSky(place: place, current: sky) }
     } content: {
-      if let place {
-        if let forecast = model.forecast {
-          WeatherContent(place: place, forecast: forecast, fahrenheit: store.settings.weatherUnit.isFahrenheit,
-                         outdated: model.failed && model.isStale, now: Date(), style: sky == nil ? .card : .sky)
-        } else {
-          WeatherMessage(text: model.failed
-            ? tr("날씨를 불러오지 못했어요. 곧 다시 시도해요.", "Couldn't load the weather. Trying again soon.")
-            : tr("날씨를 불러오는 중", "Loading the weather"))
-        }
+      if let forecast = model.forecast {
+        WeatherContent(place: place, forecast: forecast, fahrenheit: fahrenheit,
+                       outdated: model.failed && model.isStale, now: Date(), style: sky == nil ? .card : .sky)
       } else {
-        WeatherMessage(text: tr("설정 → 대시보드 → 날씨에서 지역을 골라 주세요", "Choose a place in Settings → Dashboard → Weather"))
+        WeatherMessage(text: model.failed
+          ? tr("날씨를 불러오지 못했어요. 곧 다시 시도해요.", "Couldn't load the weather. Trying again soon.")
+          : tr("날씨를 불러오는 중", "Loading the weather"))
       }
     }
     // The sky covers the card however clear that is, and brings its own text colours.

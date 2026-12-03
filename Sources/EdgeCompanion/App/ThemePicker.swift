@@ -8,12 +8,15 @@ struct ThemeSection: View {
   /// `AppSettings.cardOpacities`
   @Binding var opacities: [String: Double]
   @Binding var isLive: Bool
+  /// How opaque the theme in use makes its cards; less over the sky than over its own background.
+  let cardOpacity: Double
   @State private var family: DashboardTheme.Family
 
-  init(selection: Binding<DashboardTheme.ID>, opacities: Binding<[String: Double]>, isLive: Binding<Bool>) {
+  init(selection: Binding<DashboardTheme.ID>, opacities: Binding<[String: Double]>, isLive: Binding<Bool>, cardOpacity: Double) {
     _selection = selection
     _opacities = opacities
     _isLive = isLive
+    self.cardOpacity = cardOpacity
     _family = State(initialValue: DashboardTheme.family(of: selection.wrappedValue))
   }
 
@@ -33,12 +36,12 @@ struct ThemeSection: View {
       }
       .padding(.vertical, 4)
       LabeledContent(tr("사용 중", "In use"), value: "\(DashboardTheme.family(of: selection).title) · \(selection.title)")
-      TransparencyRow(opacity: opacities[selection.rawValue] ?? DashboardTheme.theme(selection).cardOpacity,
+      TransparencyRow(opacity: opacities[selection.rawValue] ?? cardOpacity,
                       isChanged: opacities[selection.rawValue] != nil, reset: tr("기본값", "Default")) { opacities[selection.rawValue] = $0 }
       Toggle(isOn: $isLive) {
         Text(tr("움직이는 배경", "Moving backgrounds"))
-        Text(tr("▶ 표시가 있는 테마에만 있어요. GPU를 조금 쓰고, 저전력 모드이거나 macOS의 ‘동작 줄이기’가 켜져 있으면 멈춘 그림을 보여줘요.",
-                "For the themes marked ▶. They use a little of the GPU, and stand still in Low Power Mode or with macOS's Reduce Motion on."))
+        Text(tr("▶ 표시가 있는 테마와 하늘 배경에 있어요. GPU를 조금 쓰고, 저전력 모드이거나 macOS의 ‘동작 줄이기’가 켜져 있으면 멈춘 그림을 보여줘요.",
+                "For the themes marked ▶ and the sky. They use a little of the GPU, and stand still in Low Power Mode or with macOS's Reduce Motion on."))
       }
       Text(tr("테마는 배경, 위젯과 터미널 색, 글자, 카드의 테두리와 모양을 함께 바꿔요. 투명도는 테마마다 따로 기억하고, 위젯 하나만 바꾸려면 대시보드 탭에서 그 위젯을 누르세요.",
               "A theme sets the background, the widget and terminal colors, the text and the widgets' borders. Transparency is kept for each theme; to change one widget only, click it on the Dashboard tab."))

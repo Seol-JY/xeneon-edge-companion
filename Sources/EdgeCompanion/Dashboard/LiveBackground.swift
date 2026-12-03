@@ -4,7 +4,8 @@ import Metal
 import QuartzCore
 import SwiftUI
 
-/// What the dashboard stands on: the theme's background, moving if the theme has a live one.
+/// What the dashboard stands on: the sky as it is now if the user wants that, or else the theme's
+/// background, moving if the theme has a live one.
 struct DashboardBackground: View {
   /// Whether the page leaves nothing of it to see but the gaps; it then stands still.
   var isCovered = false
@@ -12,11 +13,16 @@ struct DashboardBackground: View {
   var body: some View {
     let store = ThemeStore.shared, theme = store.palette.theme
     ZStack {
-      // Also shows until the live one is ready, and if it can't be drawn.
-      ThemeBackground(palette: store.palette)
-      if let scene = theme.live {
-        LiveMotion { moves in
-          if moves { LiveBackground(theme: theme, scene: scene, isCovered: isCovered).id(theme.id) }
+      if let place = store.skyPlace {
+        // A new identity for another place, so each forecast is released by the view that retained it.
+        SkyBackground(place: place, isLight: theme.isLight, isCovered: isCovered, model: .at(place)).id(place)
+      } else {
+        // Also shows until the live one is ready, and if it can't be drawn.
+        ThemeBackground(palette: store.palette)
+        if let scene = theme.live {
+          LiveMotion { moves in
+            if moves { LiveBackground(theme: theme, scene: scene, isCovered: isCovered).id(theme.id) }
+          }
         }
       }
     }
@@ -181,8 +187,8 @@ class LiveMetalView: CardMaskedView, CAMetalDisplayLinkDelegate {
       new.delegate = self
       new.add(to: .main, forMode: .common)
     }
-    // Covered, it still draws its first frame for the gaps.
-    let isPaused = TelemetryHub.shared.isSuspended || (isCovered && metalLayer.opacity > 0) || (!moves && !needsFrame)
+    // Covered, it still draws its first frame for the gaps, and another after `redraw`.
+    let isPaused = TelemetryHub.shared.isSuspended || ((isCovered || !moves) && !needsFrame)
     if isPaused { lastFrame = nil }
     link?.isPaused = isPaused
   }
@@ -202,9 +208,8 @@ class LiveMetalView: CardMaskedView, CAMetalDisplayLinkDelegate {
       CATransaction.setAnimationDuration(0.8)
       metalLayer.opacity = 1
       CATransaction.commit()
-      if isCovered { self.update() }
     }
     needsFrame = false
-    if !moves { self.update() }
+    if isCovered || !moves { self.update() }
   }
 }

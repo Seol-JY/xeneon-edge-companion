@@ -162,6 +162,10 @@ struct AppSettings: Codable, Equatable {
   var cardOpacities: [String: Double] = [:]
   /// Off shows every theme's still image.
   var liveBackgrounds = true
+  /// Shows the sky over `activeSkyPlace` in place of the theme's background.
+  var skyBackground = false
+  /// Nil follows the weather widget.
+  var skyPlace: WeatherPlace?
   var terminalFontSize = 14.0
   var terminalUseTmux = true
   var pages: [DashboardPage] = DashboardPage.defaultPages
@@ -216,6 +220,8 @@ struct AppSettings: Codable, Equatable {
     theme = v(.theme, theme)
     cardOpacities = v(.cardOpacities, cardOpacities).mapValues { min(max($0, 0), 1) }
     liveBackgrounds = v(.liveBackgrounds, liveBackgrounds)
+    skyBackground = v(.skyBackground, skyBackground)
+    skyPlace = v(.skyPlace, skyPlace)
     terminalFontSize = v(.terminalFontSize, terminalFontSize)
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     pages = v(.pages, pages)
@@ -267,6 +273,15 @@ extension AppSettings {
   /// How opaque the user made the current theme's cards, 0 to 1; nil leaves it to the theme.
   var themeOpacity: Double? { cardOpacities[theme.rawValue] }
 
+  /// The place whose sky is behind the dashboard; nil for the theme's own background.
+  var activeSkyPlace: WeatherPlace? { skyBackground ? skyPlace ?? weatherPlace : nil }
+
+  /// The theme as the dashboard shows it.
+  var dashboardTheme: DashboardTheme {
+    let theme = DashboardTheme.theme(theme)
+    return activeSkyPlace == nil ? theme : theme.overSky
+  }
+
   /// The same for the terminal's card, which is solid until the user sets one of the two.
   var terminalOpacity: Double? {
     pages.flatMap(\.slots).first { $0.kind == .terminal }?.cardOpacity ?? themeOpacity
@@ -274,7 +289,7 @@ extension AppSettings {
 
   /// How opaque a widget's card is on the dashboard.
   func cardOpacity(of slot: WidgetSlot) -> Double {
-    slot.cardOpacity ?? themeOpacity ?? (slot.kind == .terminal ? 1 : DashboardTheme.theme(theme).cardOpacity)
+    slot.cardOpacity ?? themeOpacity ?? (slot.kind == .terminal ? 1 : dashboardTheme.cardOpacity)
   }
 }
 

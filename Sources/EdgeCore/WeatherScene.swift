@@ -132,6 +132,8 @@ struct SunPosition {
   let elevation: Double
   /// Degrees past the place's solar noon, −180 to 180.
   let hourAngle: Double
+  /// Degrees from its highest point to the horizon; 0 where it doesn't rise, 180 where it doesn't set.
+  let halfDay: Double
   var isUp: Bool { elevation > -0.833 }
 
   init(at date: Date, latitude: Double, longitude: Double) {
@@ -142,12 +144,14 @@ struct SunPosition {
     let latitude = latitude * .pi / 180
     let sine = sin(latitude) * sin(sun.declination) + cos(latitude) * cos(sun.declination) * cos(hourAngle * .pi / 180)
     elevation = asin(min(max(sine, -1), 1)) * 180 / .pi
+    let horizon = (sin(-0.833 * .pi / 180) - sin(latitude) * sin(sun.declination)) / (cos(latitude) * cos(sun.declination))
+    halfDay = acos(min(max(horizon, -1), 1)) * 180 / .pi
   }
 }
 
 extension LiveRenderer {
   /// Matches `Weather` in Weather.metal.
-  private struct Uniforms {
+  struct WeatherUniforms {
     var size: SIMD2<Float>
     var body: SIMD2<Float>
     var time: Float
@@ -162,11 +166,28 @@ extension LiveRenderer {
     var rain: Float
     var snow: Float
     var lightning: Float
+
+    init(_ scene: WeatherScene, size: SIMD2<Float>, body: SIMD2<Float>, moment: (time: Double, opacity: Double)) {
+      self.size = size
+      self.body = body
+      time = Float(moment.time)
+      opacity = Float(moment.opacity)
+      elevation = Float(scene.elevation)
+      progress = Float(scene.progress)
+      moon = Float(scene.moon)
+      wind = Float(scene.wind)
+      clouds = Float(scene.clouds)
+      gloom = Float(scene.gloom)
+      fog = Float(scene.fog)
+      rain = Float(scene.rain)
+      snow = Float(scene.snow)
+      lightning = scene.hasLightning ? 1 : 0
+    }
   }
 
-  /// Both files of shaders in `folder`, as one.
+  /// The files of shaders in `folder`, as one.
   public static func source(in folder: URL) throws -> String {
-    try ["Live", "Weather"].map { try String(contentsOf: folder.appendingPathComponent($0 + ".metal"), encoding: .utf8) }.joined(separator: "\n")
+    try ["Live", "Weather", "Sky"].map { try String(contentsOf: folder.appendingPathComponent($0 + ".metal"), encoding: .utf8) }.joined(separator: "\n")
   }
 
   public func loadWeather() throws -> Loaded { Loaded(pipeline: try pipeline("weather"), base: nil) }
@@ -175,13 +196,9 @@ extension LiveRenderer {
   public func draw(_ sky: Loaded, _ scene: WeatherScene, size: CGSize, at seconds: Double, into target: MTLTexture, with commands: MTLCommandBuffer) {
     encode(sky, at: seconds, into: target, with: commands) { encoder, moment in
       let opening = WeatherLayout.opening(card: size), aside = 2 * scene.progress - 1
-      var uniforms = Uniforms(
-        size: SIMD2(Float(size.width), Float(size.height)),
-        body: SIMD2(Float(opening.minX + opening.width * scene.progress), Float(opening.minY + opening.height * aside * aside)), time: Float(moment.time), opacity: Float(moment.opacity),
-        elevation: Float(scene.elevation), progress: Float(scene.progress), moon: Float(scene.moon), wind: Float(scene.wind),
-        clouds: Float(scene.clouds), gloom: Float(scene.gloom), fog: Float(scene.fog), rain: Float(scene.rain), snow: Float(scene.snow),
-        lightning: scene.hasLightning ? 1 : 0)
-      encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+      let body = SIMD2(Float(opening.minX + opening.width * scene.progress), Float(opening.minY + opening.height * aside * aside))
+      var uniforms = WeatherUniforms(scene, size: SIMD2(Float(size.width), Float(size.height)), body: body, moment: moment)
+      encoder.setFragmentBytes(&uniforms, length: MemoryLayout<WeatherUniforms>.stride, index: 0)
     }
   }
 }

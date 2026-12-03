@@ -192,7 +192,9 @@ private struct ColorTab: View {
 
   var body: some View {
     Form {
-      ThemeSection(selection: $store.settings.theme, opacities: $store.settings.cardOpacities, isLive: $store.settings.liveBackgrounds)
+      ThemeSection(selection: $store.settings.theme, opacities: $store.settings.cardOpacities, isLive: $store.settings.liveBackgrounds,
+                   cardOpacity: store.settings.dashboardTheme.cardOpacity)
+      SkyBackgroundSection(settings: $store.settings)
       if let d = model.edgeState.display {
         Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
           LabeledContent(tr("현재 패널 값", "Panel now"), value: panelText)

@@ -48,6 +48,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
   terminal colors and widget borders. Transparency is adjustable per theme and per widget, and 39 of
   the themes have a moving background.
+- Any theme can stand on the sky as it is now over a place you choose, in place of its own background:
+  it follows the sun, the moon and the weather through the day.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -171,6 +173,17 @@ they keep moving. They are drawn 15 to 30 times a second, depending on how fast 
 drawing took 0.5–3.5% of one CPU core in a test window and, depending on the theme, 0.3–7% of the GPU
 off screen. macOS's own work of putting them on the panel comes on top and isn't in these figures.
 
+Settings → Color → Weather and time of day background puts the sky over a place behind the dashboard, in
+every theme, in place of the theme's background. Dawn, daylight, dusk and night follow the sun there, with
+the moon in its phase and the stars; clouds, rain, snow, fog and lightning follow the weather. The light
+is updated every minute and the weather every 15 minutes, and new weather comes in over a few seconds. The
+place is the one set for the weather widget, unless you choose another. Until the first forecast arrives,
+or without internet, the sky is clear or keeps the last weather, and still follows the time. Cards, text
+and colors stay the theme's, but the cards let more through than usual, as far as text stays readable; the
+Transparency slider still has the last word. Behind light themes a day is as bright as outside, behind
+dark ones it is held back. It moves and stands still by the same rules as the themes' moving backgrounds,
+at 10 to 30 frames a second, and goes on following time and weather while it stands still.
+
 The sky behind the weather widget looks the same in every theme. It moves and stands still by the same
 rules, at 10 to 30 frames a second. Sky background in Settings → Dashboard → Weather turns it off, and the
 widget stands on the theme's card again.
@@ -206,8 +219,8 @@ MonitorControl.
 - Notification banners are read with the Accessibility permission, only as they appear on screen.
   Their contents stay on this Mac.
 - The weather widget uses [Open-Meteo](https://open-meteo.com/) (data under CC BY 4.0). Searching
-  for a place sends what you typed. While the widget is on screen, the chosen place's coordinates
-  are sent every 15 minutes. The Mac's own location is never read.
+  for a place sends what you typed. While the widget or the weather background is on screen, the chosen
+  place's coordinates are sent every 15 minutes. The Mac's own location is never read.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
@@ -258,7 +271,8 @@ The moving backgrounds are Metal shaders in `Resources/Themes/Live.metal`, one f
 `LiveScene.swift` says which themes have one and compiles them when first needed, so building the app
 doesn't take Xcode. The tests draw every scene at several moments and check the text over it.
 The weather widget's sky is in `Weather.metal`, and `WeatherScene.swift` turns the weather, the sun's
-height and the moon's phase at the place into what it draws.
+height and the moon's phase at the place into what it draws. The sky behind the whole dashboard is in
+`Sky.metal` and `SkyBackdrop.swift`, which also decides how clear each theme's cards are over it.
 
 ```sh
 scripts/test.sh                                   # unit tests

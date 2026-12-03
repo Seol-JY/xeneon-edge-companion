@@ -107,9 +107,8 @@ extension DashboardTheme: CustomTestStringConvertible {
 }
 
 extension DashboardTheme {
-  /// Checks text on averages of 20 × 20 pixels of `image`: about a letter.
-  func expectReadable(over image: CGImage, _ comment: Comment? = nil) {
-    let t = self
+  /// Averages of 20 × 20 pixels of `image`: about a letter.
+  static func letters(_ image: CGImage) -> [ThemeColor] {
     let width = 128, height = 36
     var pixels = [UInt8](repeating: 0, count: width * height * 4)
     pixels.withUnsafeMutableBytes { buffer in
@@ -118,9 +117,17 @@ extension DashboardTheme {
       context?.interpolationQuality = .high
       context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
+    return stride(from: 0, to: pixels.count, by: 4).map { i in
+      ThemeColor(Double(pixels[i]) / 255, Double(pixels[i + 1]) / 255, Double(pixels[i + 2]) / 255)
+    }
+  }
+
+  func expectReadable(over image: CGImage, _ comment: Comment? = nil) { expectReadable(over: Self.letters(image), comment) }
+
+  func expectReadable(over letters: [ThemeColor], _ comment: Comment? = nil) {
+    let t = self
     var primary = 21.0, secondary = 21.0, tertiary = 21.0, accent = 21.0
-    for i in stride(from: 0, to: pixels.count, by: 4) {
-      let pixel = ThemeColor(Double(pixels[i]) / 255, Double(pixels[i + 1]) / 255, Double(pixels[i + 2]) / 255)
+    for pixel in letters {
       let card = t.surface.opacity(t.cardOpacity).over(pixel)
       primary = min(primary, t.textPrimary.over(card).contrast(with: card))
       secondary = min(secondary, t.textSecondary.over(card).contrast(with: card))

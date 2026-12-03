@@ -15,9 +15,18 @@ enum WeatherUnit: String, Codable, CaseIterable {
   }
 }
 
-/// Forecast for the place chosen in Settings, fetched only while a weather widget is on screen.
+/// Forecast for one place, fetched only while a widget showing it is on screen. Widgets with the
+/// same place share it.
 @MainActor final class WeatherModel: ObservableObject {
-  static let shared = WeatherModel()
+  private static var places: [WeatherPlace: WeatherModel] = [:]
+
+  static func at(_ place: WeatherPlace) -> WeatherModel {
+    if let existing = places[place] { return existing }
+    let new = WeatherModel(place)
+    places[place] = new
+    return new
+  }
+
   private static let interval: TimeInterval = 15 * 60
 
   @Published private(set) var forecast: WeatherForecast?
@@ -28,7 +37,7 @@ enum WeatherUnit: String, Codable, CaseIterable {
   /// The shown values are old enough to be misleading.
   var isStale: Bool { updated.map { Date().timeIntervalSince($0) > 3600 } ?? false }
 
-  private var place: WeatherPlace?
+  private let place: WeatherPlace
   private var users = 0
   private var timer: Timer?
   private var task: URLSessionDataTask?
@@ -36,10 +45,8 @@ enum WeatherUnit: String, Codable, CaseIterable {
   private var nextAttempt = Date.distantPast
   private var cancellables = Set<AnyCancellable>()
 
-  private init() {
-    SettingsStore.shared.$settings.map(\.weatherPlace).removeDuplicates()
-      .sink { [weak self] place in self?.placeChanged(place) }
-      .store(in: &cancellables)
+  private init(_ place: WeatherPlace) {
+    self.place = place
     NotificationCenter.default.publisher(for: .edgeDashboardSuspensionChanged)
       .sink { [weak self] _ in self?.refreshIfDue() }
       .store(in: &cancellables)
@@ -64,29 +71,13 @@ enum WeatherUnit: String, Codable, CaseIterable {
     timer = nil
   }
 
-  private func placeChanged(_ place: WeatherPlace?) {
-    self.place = place
-    task?.cancel()
-    task = nil
-    forecast = nil
-    updated = nil
-    failed = false
-    failures = 0
-    nextAttempt = .distantPast
-    refreshIfDue()
-  }
-
   private func refreshIfDue() {
     guard users > 0, !TelemetryHub.shared.isSuspended, task == nil, Date() >= nextAttempt,
-          let place, let url = OpenMeteo.forecastURL(for: place) else { return }
+          let url = OpenMeteo.forecastURL(for: place) else { return }
     let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
     let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
       let result = Result { try OpenMeteo.forecast(from: Self.body(data, response, error)) }
-      DispatchQueue.main.async {
-        // A reply for a place that has since been changed is dropped.
-        guard let self, self.place == place else { return }
-        self.finish(result)
-      }
+      DispatchQueue.main.async { self?.finish(result) }
     }
     self.task = task
     task.resume()
