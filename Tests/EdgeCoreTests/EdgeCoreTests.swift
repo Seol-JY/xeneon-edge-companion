@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import EdgeCore
 
@@ -242,30 +243,127 @@ import Testing
 @Suite struct GridLayoutTests {
   typealias P = GridLayout.Placement
 
-  @Test func smallWidgetsFillColumnByColumn() {
-    let r = GridLayout.pack([.small, .small, .small, .small])
-    #expect(r.columnCount == 2)
-    #expect(r.placements.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [1, 0], [1, 1]])
+  private func size(_ columns: Int, _ rows: Int) -> WidgetSize { WidgetSize(columns: columns, rows: rows) }
+
+  @Test func smallWidgetsFillColumnByColumn() throws {
+    let p = try #require(GridLayout.pack([.small, .small, .small, .small]))
+    #expect(p.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [1, 0], [1, 1]])
   }
 
-  @Test func tallTakesWholeColumn() {
-    let r = GridLayout.pack([.tall, .small, .small])
-    #expect(r.placements[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 2))
-    #expect(r.placements[1].column == 1 && r.placements[2].column == 1)
-    #expect(r.columnCount == 2)
+  @Test func sixteenSmallWidgetsFillThePage() throws {
+    let p = try #require(GridLayout.pack(Array(repeating: .small, count: 16)))
+    #expect(Set(p.map { [$0.column, $0.row] }).count == 16)
+    for row in 0 ..< 2 { #expect(p.filter { $0.row == row }.map(\.column) == Array(0 ..< 8)) }
+    #expect(GridLayout.pack(Array(repeating: .small, count: 17)) == nil)
   }
 
-  @Test func wideAndLarge() {
-    let r = GridLayout.pack([.small, .wide, .large, .small])
-    // small at (0,0); wide can't fit at column 0 row 1 (needs 2 columns, column 0 row 1 and column 1 row 1 free) → fits at (0,1)
-    #expect(r.placements[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 1))
-    #expect(r.placements[1] == P(index: 1, column: 0, row: 1, columns: 2, rows: 1))
-    #expect(r.placements[2] == P(index: 2, column: 2, row: 0, columns: 2, rows: 2))
-    #expect(r.placements[3] == P(index: 3, column: 1, row: 0, columns: 1, rows: 1))
-    #expect(r.columnCount == 4)
+  @Test func tallTakesWholeColumn() throws {
+    let p = try #require(GridLayout.pack([.tall, .small, .small]))
+    #expect(p[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 2))
+    #expect(p[1].column == 1 && p[2].column == 1)
   }
 
-  @Test func emptyIsZeroColumns() {
-    #expect(GridLayout.pack([]).columnCount == 0)
+  @Test func wideAndLarge() throws {
+    let p = try #require(GridLayout.pack([.small, .wide, .large, .small]))
+    // small at (0,0); wide fits under it at (0,1); the last small takes the gap at (1,0).
+    #expect(p[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 1))
+    #expect(p[1] == P(index: 1, column: 0, row: 1, columns: 2, rows: 1))
+    #expect(p[2] == P(index: 2, column: 2, row: 0, columns: 2, rows: 2))
+    #expect(p[3] == P(index: 3, column: 1, row: 0, columns: 1, rows: 1))
+  }
+
+  @Test func widgetsCanSpanTheWholePage() {
+    #expect(GridLayout.pack([size(8, 2)]) == [P(index: 0, column: 0, row: 0, columns: 8, rows: 2)])
+    #expect(GridLayout.pack([size(8, 1), size(8, 1)])?.map(\.row) == [0, 1])
+    #expect(GridLayout.pack([size(8, 2), .small]) == nil)
+    // Enough free cells, but no row with five in a line left.
+    #expect(GridLayout.pack([size(5, 1), size(5, 1), size(5, 1)]) == nil)
+  }
+
+  @Test func earlierWidgetsMakeRoomForLaterOnes() throws {
+    // First-fit puts the 5×2 right after the first 2×1, leaving no two free cells in a row for the
+    // last one; moving the 5×2 over by one column makes room.
+    let sizes: [WidgetSize] = [.small, .wide, size(5, 2), .wide]
+    let p = try #require(GridLayout.pack(sizes))
+    #expect(p.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [3, 0], [1, 0]])
+    var cells = Set<[Int]>()
+    for q in p { for c in 0 ..< q.columns { for r in 0 ..< q.rows { #expect(cells.insert([q.column + c, q.row + r]).inserted) } } }
+    #expect(cells.allSatisfy { $0[0] < 8 && $0[1] < 2 })
+    #expect(p.map { [$0.columns, $0.rows] } == sizes.map { [$0.columns, $0.rows] })
+  }
+
+  @Test func orderNeverDecidesWhetherAPageFits() {
+    var rng = SystemRandomNumberGenerator()
+    for _ in 0 ..< 300 {
+      let sizes = (0 ..< Int.random(in: 1 ... 9, using: &rng)).map { _ in size(.random(in: 1 ... 5, using: &rng), .random(in: 1 ... 2, using: &rng)) }
+      let fits = GridLayout.pack(sizes) != nil
+      #expect((GridLayout.pack(sizes.shuffled(using: &rng)) != nil) == fits)
+      if fits { #expect(GridLayout.pack(Array(sizes.dropFirst())) != nil) }
+    }
+  }
+
+  @Test func emptyPage() {
+    #expect(GridLayout.pack([]) == [])
+    #expect(GridLayout.paginate([]) == [])
+  }
+
+  @Test func overflowContinuesOnTheNextPage() {
+    #expect(GridLayout.paginate(Array(repeating: .small, count: 16)) == [0 ..< 16])
+    #expect(GridLayout.paginate(Array(repeating: .small, count: 35)) == [0 ..< 16, 16 ..< 32, 32 ..< 35])
+    #expect(GridLayout.paginate([.small, size(8, 2), .small]) == [0 ..< 1, 1 ..< 2, 2 ..< 3])
+  }
+
+  @Test func aGroupThatFitsStaysOnThePage() {
+    let spread = GridLayout.spread([.small, .wide], onto: [size(6, 2)])
+    #expect(spread.here == 0 ..< 2 && spread.newPages == [])
+  }
+
+  @Test func aGroupWithoutRoomGoesToNewPagesTogether() {
+    let spread = GridLayout.spread([.small, .small, .small], onto: [size(7, 2)])
+    #expect(spread.here.isEmpty && spread.newPages == [0 ..< 3])
+    let long = GridLayout.spread(Array(repeating: .small, count: 20), onto: [.small])
+    #expect(long.here.isEmpty && long.newPages == [0 ..< 16, 16 ..< 20])
+  }
+
+  @Test func anEmptyPageIsFilledBeforeNewOnes() {
+    let spread = GridLayout.spread(Array(repeating: .small, count: 20), onto: [])
+    #expect(spread.here == 0 ..< 16 && spread.newPages == [16 ..< 20])
+    let none = GridLayout.spread([], onto: [])
+    #expect(none.here.isEmpty && none.newPages == [])
+  }
+
+  @Test func cellsAreEqualAndCoverThePage() {
+    let cells = GridLayout.Cells(in: CGSize(width: 2532, height: 692), gap: 12)
+    #expect(cells.width == 306 && cells.height == 340)
+    #expect(cells.frame(column: 7, row: 1) == CGRect(x: 2226, y: 352, width: 306, height: 340))
+    #expect(cells.frame(column: 0, row: 0, columns: 8, rows: 2) == CGRect(x: 0, y: 0, width: 2532, height: 692))
+  }
+}
+
+@Suite struct WidgetSizeTests {
+  private func decode(_ json: String) throws -> WidgetSize {
+    try JSONDecoder().decode([WidgetSize].self, from: Data("[\(json)]".utf8))[0]
+  }
+
+  @Test func roundTrips() throws {
+    for columns in 1 ... 8 {
+      for rows in 1 ... 2 {
+        let size = WidgetSize(columns: columns, rows: rows)
+        #expect(try JSONDecoder().decode([WidgetSize].self, from: JSONEncoder().encode([size])) == [size])
+      }
+    }
+  }
+
+  @Test func readsNamesFromEarlierVersions() throws {
+    #expect(try decode("\"small\"") == .small)
+    #expect(try decode("\"wide\"") == .wide)
+    #expect(try decode("\"tall\"") == .tall)
+    #expect(try decode("\"large\"") == .large)
+  }
+
+  @Test func clampsToTheGridAndRejectsGarbage() throws {
+    #expect(try decode("\"12x5\"") == WidgetSize(columns: 8, rows: 2))
+    #expect(try decode("\"0x0\"") == .small)
+    for bad in ["\"huge\"", "\"3x\"", "\"1x2x3\"", "3"] { #expect(throws: (any Error).self) { try decode(bad) } }
   }
 }

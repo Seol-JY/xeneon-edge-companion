@@ -8,6 +8,8 @@ struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
   @State private var selected: UUID?
+  /// Whether the list of widgets to add is open.
+  @State private var picking = false
 
   private var pages: [DashboardPage] { store.settings.pages }
   private var page: DashboardPage? { pages.indices.contains(pageIndex) ? pages[pageIndex] : nil }
@@ -37,13 +39,10 @@ struct LayoutEditor: View {
           .font(.caption).foregroundStyle(.secondary)
       }
 
-      Menu(tr("위젯 추가", "Add widget")) {
-        ForEach(availableKinds) { kind in
-          Button(kind.title) { add(kind) }
+      Button(tr("위젯 추가…", "Add widget…")) { picking = true }
+        .sheet(isPresented: $picking) {
+          WidgetPicker(placed: placedKinds, fits: { startingSize($0) != nil }, add: add, newPages: newPages, addAll: addAll)
         }
-      }
-      .disabled(availableKinds.isEmpty)
-      .fixedSize()
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
     // Removing a media widget frees its copied file.
@@ -54,23 +53,26 @@ struct LayoutEditor: View {
 
   private var preview: some View {
     GeometryReader { geo in
-      let s = store.settings
-      let scale = max(0, geo.size.width - 6) / (2560 - 28)
-      let gap = Theme.gap * scale
+      let inset: CGFloat = 3
+      let size = CGSize(width: max(0, geo.size.width - inset * 2), height: max(0, geo.size.height - inset * 2))
+      let cells = GridLayout.Cells(in: size, gap: Theme.gap * size.width / (2560 - Theme.padding * 2))
       ZStack(alignment: .topLeading) {
         RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.85))
+        // The whole grid, so free cells are visible.
+        ForEach(0 ..< GridLayout.columns * GridLayout.rows, id: \.self) { i in
+          let frame = cells.frame(column: i / GridLayout.rows, row: i % GridLayout.rows)
+          RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: inset + frame.minX, y: inset + frame.minY)
+        }
         if let page {
-          let layout = GridLayout.pack(page.slots.map { $0.kind == .terminal ? .tall : $0.size })
-          let terminalColumn = layout.placements.first { page.slots[$0.index].kind == .terminal }?.column
-          let metrics = GridLayout.columnMetrics(count: layout.columnCount, width: geo.size.width - 6,
-                                                gap: gap, fixedColumn: terminalColumn,
-                                                fixedWidth: s.terminalWidth * scale, minimumColumnWidth: 180 * scale)
-          let cellH = (geo.size.height - 6 - gap) / 2
-          ForEach(layout.placements, id: \.index) { p in
-            let slot = page.slots[p.index]
-            tile(slot)
-              .frame(width: metrics.widths[p.column ..< p.column + p.columns].reduce(0, +) + gap * CGFloat(p.columns - 1), height: cellH * CGFloat(p.rows) + gap * CGFloat(p.rows - 1))
-              .offset(x: 3 + metrics.origins[p.column], y: 3 + (cellH + gap) * CGFloat(p.row))
+          ForEach(GridLayout.pack(page.slots.map(\.size)) ?? [], id: \.index) { p in
+            let frame = cells.frame(p)
+            tile(page.slots[p.index])
+              .background(RoundedRectangle(cornerRadius: 6).fill(Color.black))   // hides the cell outlines
+              .frame(width: frame.width, height: frame.height)
+              .offset(x: inset + frame.minX, y: inset + frame.minY)
           }
         }
       }
@@ -140,26 +142,17 @@ struct LayoutEditor: View {
   private func sizeControls(_ slot: WidgetSlot) -> some View {
     HStack(spacing: 10) {
       Text(slot.kind.title).font(.headline)
-      if slot.kind != .terminal {
-      Picker(tr("크기", "Size"), selection: Binding(get: { slot.size }, set: { resize(slot.id, $0) })) {
-        Text("1×1").tag(WidgetSize.small)
-        Text("2×1").tag(WidgetSize.wide)
-        Text("1×2").tag(WidgetSize.tall)
-        Text("2×2").tag(WidgetSize.large)
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .frame(width: 200)
-      } else {
-        Text(tr("전체 높이 · 너비는 터미널 설정에서 조절", "Full height · width in Terminal settings"))
-          .font(.caption).foregroundStyle(.secondary)
-      }
+      sizeStepper(tr("너비 \(slot.size.columns)", "Width \(slot.size.columns)"), slot) { WidgetSize(columns: slot.size.columns + $0, rows: slot.size.rows) }
+      sizeStepper(tr("높이 \(slot.size.rows)", "Height \(slot.size.rows)"), slot) { WidgetSize(columns: slot.size.columns, rows: slot.size.rows + $0) }
       Button { shift(slot.id, by: -1) } label: { Image(systemName: "arrow.left") }.help(tr("앞으로", "Move earlier"))
       Button { shift(slot.id, by: 1) } label: { Image(systemName: "arrow.right") }.help(tr("뒤로", "Move later"))
       if pages.count > 1 {
         Menu {
           ForEach(pages.indices, id: \.self) { i in
-            if i != pageIndex { Button(tr("\(i + 1)페이지로", "To page \(i + 1)")) { moveToPage(slot.id, i) } }
+            if i != pageIndex {
+              Button(tr("\(i + 1)페이지로", "To page \(i + 1)")) { moveToPage(slot.id, i) }
+                .disabled(!pages[i].hasRoom(for: slot.size))
+            }
           }
         } label: { Image(systemName: "rectangle.portrait.and.arrow.right") }
           .fixedSize()
@@ -170,11 +163,27 @@ struct LayoutEditor: View {
     }
   }
 
+  /// Grows or shrinks one dimension by a cell; a step the widget or the page has no room for is disabled.
+  private func sizeStepper(_ label: String, _ slot: WidgetSlot, size: (Int) -> WidgetSize) -> some View {
+    func step(_ delta: Int) -> (() -> Void)? {
+      let target = size(delta), minimum = slot.kind.minimumSize
+      guard target != slot.size, target.columns >= minimum.columns, target.rows >= minimum.rows,
+            page?.hasRoom(for: target, replacing: slot.id) == true else { return nil }
+      return { resize(slot.id, target) }
+    }
+    // The label is drawn separately: a grouped Form spreads a stepper's own label across a full row.
+    return HStack(spacing: 4) {
+      Text(label).monospacedDigit()
+      Stepper(label, onIncrement: step(1), onDecrement: step(-1)).labelsHidden()
+    }
+    .fixedSize()
+  }
+
   // MARK: Edits
 
-  private var availableKinds: [WidgetKind] {
-    let used = Set(pages.flatMap { $0.slots.map(\.kind) })
-    return WidgetKind.allCases.filter { $0.isAvailable && ($0.allowsMultiple || !used.contains($0)) }
+  /// Kinds on any page that can't be placed again.
+  private var placedKinds: Set<WidgetKind> {
+    Set(pages.flatMap { $0.slots.map(\.kind) }.filter { !$0.allowsMultiple })
   }
 
   private func updatePage(_ change: (inout DashboardPage) -> Void) {
@@ -184,10 +193,40 @@ struct LayoutEditor: View {
     store.settings.pages = all
   }
 
+  /// The kind's usual size, or the widest smaller one this page still has room for.
+  private func startingSize(_ kind: WidgetKind) -> WidgetSize? {
+    guard let page else { return nil }
+    let initial = kind.initialSize
+    return (kind.minimumSize.columns ... initial.columns).reversed()
+      .map { WidgetSize(columns: $0, rows: initial.rows) }
+      .first { page.hasRoom(for: $0) }
+  }
+
   private func add(_ kind: WidgetKind) {
-    let slot = WidgetSlot(kind: kind, size: kind == .terminal ? .tall : .small)
+    guard let size = startingSize(kind) else { return }
+    let slot = WidgetSlot(kind: kind, size: size)
     updatePage { $0.slots.append(slot) }
     selected = slot.id
+  }
+
+  private func spread(_ kinds: [WidgetKind]) -> (here: Range<Int>, newPages: [Range<Int>]) {
+    EdgeCore.GridLayout.spread(kinds.map(\.initialSize), onto: page?.slots.map(\.size) ?? [])
+  }
+
+  /// How many pages adding all of `kinds` would create.
+  private func newPages(_ kinds: [WidgetKind]) -> Int { spread(kinds).newPages.count }
+
+  /// Adds one widget of each kind at its usual size and turns to the first; new pages go last.
+  private func addAll(_ kinds: [WidgetKind]) {
+    guard page != nil else { return }
+    let spread = spread(kinds)
+    let slots = kinds.map { WidgetSlot(kind: $0, size: $0.initialSize) }
+    var all = pages
+    all[pageIndex].slots += slots[spread.here]
+    all += spread.newPages.map { DashboardPage(slots: Array(slots[$0])) }
+    if spread.here.isEmpty { pageIndex = pages.count }
+    store.settings.pages = all
+    selected = slots.first?.id
   }
 
   private func remove(_ id: UUID) {
@@ -222,7 +261,8 @@ struct LayoutEditor: View {
   private func moveToPage(_ id: UUID, _ target: Int) {
     var all = store.settings.pages
     guard all.indices.contains(pageIndex), all.indices.contains(target),
-          let i = all[pageIndex].slots.firstIndex(where: { $0.id == id }) else { return }
+          let i = all[pageIndex].slots.firstIndex(where: { $0.id == id }),
+          all[target].hasRoom(for: all[pageIndex].slots[i].size) else { return }
     let slot = all[pageIndex].slots.remove(at: i)
     all[target].slots.append(slot)
     store.settings.pages = all
