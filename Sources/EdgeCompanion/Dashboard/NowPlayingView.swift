@@ -16,7 +16,7 @@ struct NowPlayingView: View {
             .frame(width: w, height: h + 14)
             .offset(y: -1)
         }
-        else if w < 420 { compact(w: w, h: h) }
+        else if w < 420, h < 480 { compact(w: w, h: h) }
         else { stacked(w: w, h: h) }
       }
       .frame(width: w, height: h)
