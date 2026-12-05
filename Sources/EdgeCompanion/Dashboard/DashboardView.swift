@@ -26,6 +26,14 @@ struct DashboardView: View {
   @State private var hideDots: DispatchWorkItem?
 
   var body: some View {
+    // Turning the Edge upright reshapes the window, and with it every page and overlay.
+    GeometryReader { geo in
+      dashboard.environment(\.dashboardOrientation, EdgeCore.GridLayout.Orientation(geo.size))
+    }
+  }
+
+  @ViewBuilder
+  private var dashboard: some View {
     let s = store.settings
     GeometryReader { geo in
       pages(s, width: geo.size.width)
@@ -93,18 +101,41 @@ struct DashboardView: View {
 
 }
 
-/// One page: widgets on the 8 × 2 grid. Every cell gets an exact frame, so a value changing
-/// inside a widget never makes the rest of the page lay out again.
+private struct DashboardOrientationKey: EnvironmentKey {
+  static let defaultValue = EdgeCore.GridLayout.Orientation.landscape
+}
+
+extension EnvironmentValues {
+  /// Whether the Edge stands upright, going by the dashboard's shape.
+  var dashboardOrientation: EdgeCore.GridLayout.Orientation {
+    get { self[DashboardOrientationKey.self] }
+    set { self[DashboardOrientationKey.self] = newValue }
+  }
+}
+
+extension WidgetSlot {
+  /// The slot as its widget draws it: upright, with the shape it has on screen instead of the saved one.
+  fileprivate func shown(as size: WidgetSize) -> WidgetSlot {
+    var slot = self
+    slot.size = size
+    return slot
+  }
+}
+
+/// One page: widgets on the 8 × 2 grid, or 2 × 8 with the Edge upright. Every cell gets an exact
+/// frame, so a value changing inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
   let page: DashboardPage
+  @Environment(\.dashboardOrientation) private var orientation
 
   var body: some View {
     GeometryReader { geo in
-      let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
+      let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap, orientation: orientation)
       ZStack(alignment: .topLeading) {
-        ForEach(page.placements, id: \.index) { p in
+        ForEach(page.placements, id: \.index) { saved in
+          let p = saved.oriented(orientation)
           let frame = cells.frame(p)
-          WidgetHost(slot: page.slots[p.index])
+          WidgetHost(slot: page.slots[p.index].shown(as: p.size))
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
             .offset(x: floor(frame.minX), y: floor(frame.minY))

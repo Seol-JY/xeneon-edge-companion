@@ -12,7 +12,7 @@ enum ResolutionService {
     let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
     guard let modes = CGDisplayCopyAllDisplayModes(display.id, options) as? [CGDisplayMode] else { return false }
     let native = modes
-      .filter { $0.pixelWidth == Int(EdgeIdentity.nativeSize.width) && $0.pixelHeight == Int(EdgeIdentity.nativeSize.height) && $0.width == $0.pixelWidth }
+      .filter { EdgeIdentity.isNative(width: $0.pixelWidth, height: $0.pixelHeight) && $0.width == $0.pixelWidth }
       .max { $0.refreshRate < $1.refreshRate }
     guard let mode = native else {
       Log.info(.display, "native 2560×720 mode not offered by the system (current \(display.summary))")

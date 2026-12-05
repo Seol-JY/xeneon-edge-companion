@@ -57,6 +57,18 @@ public enum GridLayout {
   public static let columns = 8
   public static let rows = 2
 
+  /// How the Edge stands. Upright, a page is 2 columns by 8 rows: the 8 × 2 grid mirrored across
+  /// its diagonal, so every page keeps its widgets, their cells and the free cells between them.
+  public enum Orientation: Sendable {
+    case landscape, portrait
+
+    /// Portrait when the page is taller than it is wide.
+    public init(_ size: CGSize) { self = size.height > size.width ? .portrait : .landscape }
+
+    public var columns: Int { self == .landscape ? GridLayout.columns : GridLayout.rows }
+    public var rows: Int { self == .landscape ? GridLayout.rows : GridLayout.columns }
+  }
+
   public struct Placement: Equatable, Sendable {
     public var index: Int
     public var column: Int
@@ -65,7 +77,14 @@ public enum GridLayout {
     public var rows: Int
 
     public var spot: GridSpot { GridSpot(column: column, row: row) }
+    /// For a placement shown upright, rows past 2 count as 2: the tallest shape widgets lay themselves out for.
     public var size: WidgetSize { WidgetSize(columns: columns, rows: rows) }
+
+    /// Where the widget shows on a grid standing in `orientation`; upright, columns and rows trade
+    /// places. Saved placements are always landscape, and the same call turns a shown one back.
+    public func oriented(_ orientation: Orientation) -> Placement {
+      orientation == .landscape ? self : Placement(index: index, column: row, row: column, columns: rows, rows: columns)
+    }
 
     /// One bit per cell covered.
     fileprivate var cells: Int { GridLayout.cells(at: spot, size) }
@@ -81,10 +100,10 @@ public enum GridLayout {
     public let height: CGFloat
     private let gap: CGFloat
 
-    public init(in size: CGSize, gap: CGFloat) {
+    public init(in size: CGSize, gap: CGFloat, orientation: Orientation = .landscape) {
       self.gap = gap
-      width = max(0, (size.width - gap * CGFloat(GridLayout.columns - 1)) / CGFloat(GridLayout.columns))
-      height = max(0, (size.height - gap * CGFloat(GridLayout.rows - 1)) / CGFloat(GridLayout.rows))
+      width = max(0, (size.width - gap * CGFloat(orientation.columns - 1)) / CGFloat(orientation.columns))
+      height = max(0, (size.height - gap * CGFloat(orientation.rows - 1)) / CGFloat(orientation.rows))
     }
 
     public func frame(column: Int, row: Int, columns: Int = 1, rows: Int = 1) -> CGRect {

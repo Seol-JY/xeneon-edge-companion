@@ -19,8 +19,9 @@ struct EdgeDisplay: Equatable {
   /// Key for per-panel settings.
   var profileKey: String { serial.map { "sn:\($0)" } ?? "uuid:\(uuid)" }
 
+  /// Rotated, macOS may give the mode as 720×2560; that is native too and must not be "corrected".
   var isNativeResolution: Bool {
-    Int(pixelSize.width) == Int(EdgeIdentity.nativeSize.width) && Int(pixelSize.height) == Int(EdgeIdentity.nativeSize.height)
+    EdgeIdentity.isNative(width: Int(pixelSize.width), height: Int(pixelSize.height))
   }
 
   /// The AppKit screen for this display (bottom-left origin coordinates).

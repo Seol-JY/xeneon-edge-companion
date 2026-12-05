@@ -41,6 +41,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - A grid of 8 columns by 2 rows per page, so up to sixteen 1×1 widgets; a widget can be up to
   8 columns wide and 2 rows high, and sit on any cells, with gaps wherever you like. Several dashboard pages, widgets with their own pages, and a
   layout editor in Settings.
+- Turn the Edge upright (rotate it 90° in System Settings › Displays) and every page stands up with it: the grid
+  becomes 2 columns by 8 rows, the left of a page goes to the top, and each widget lays itself out for its new shape.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),

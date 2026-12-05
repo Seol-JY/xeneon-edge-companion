@@ -1,4 +1,5 @@
 import AppKit
+import EdgeCore
 import SwiftUI
 
 /// A Mac notification shown over the dashboard for a moment: the dashboard blurs behind a card
@@ -76,11 +77,14 @@ private struct BackdropBlur: NSViewRepresentable {
 
 private struct AlertCard: View {
   let alert: BannerAlert
+  @Environment(\.dashboardOrientation) private var orientation
 
   var body: some View {
     // Sits straight on the blur, centred. The text column has a floor so a two-word message
-    // still makes a block of about the same weight as a long one.
-    HStack(spacing: 46) {
+    // still makes a block of about the same weight as a long one. Upright, the icon goes above it.
+    let upright = orientation == .portrait
+    let layout = upright ? AnyLayout(VStackLayout(alignment: .leading, spacing: 34)) : AnyLayout(HStackLayout(spacing: 46))
+    layout {
       icon
         .frame(width: 166, height: 166)
         .shadow(color: .black.opacity(0.35), radius: 18, y: 6)
@@ -108,7 +112,7 @@ private struct AlertCard: View {
       }
       .lineLimit(1)
       .truncationMode(.tail)
-      .frame(minWidth: 620, maxWidth: 1700, alignment: .leading)
+      .frame(minWidth: upright ? 520 : 620, maxWidth: upright ? 620 : 1700, alignment: .leading)
       .fixedSize(horizontal: false, vertical: true)
     }
     .fixedSize(horizontal: true, vertical: false)

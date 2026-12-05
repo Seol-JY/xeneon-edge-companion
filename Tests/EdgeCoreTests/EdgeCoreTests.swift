@@ -321,6 +321,74 @@ import Testing
   }
 }
 
+@Suite struct GridOrientationTests {
+  typealias P = GridLayout.Placement
+
+  private func size(_ columns: Int, _ rows: Int) -> WidgetSize { WidgetSize(columns: columns, rows: rows) }
+
+  @Test func uprightWhenTallerThanWide() {
+    #expect(GridLayout.Orientation(CGSize(width: 692, height: 2532)) == .portrait)
+    #expect(GridLayout.Orientation(CGSize(width: 2532, height: 692)) == .landscape)
+    #expect(GridLayout.Orientation(CGSize(width: 500, height: 500)) == .landscape)
+    #expect(GridLayout.Orientation.portrait.columns == 2 && GridLayout.Orientation.portrait.rows == 8)
+  }
+
+  @Test func uprightCellsOnTheEdge() {
+    let cells = GridLayout.Cells(in: CGSize(width: 692, height: 2532), gap: 12, orientation: .portrait)
+    #expect(cells.width == 340 && cells.height == 306)
+    #expect(cells.frame(column: 1, row: 7) == CGRect(x: 352, y: 2226, width: 340, height: 306))
+    #expect(cells.frame(column: 0, row: 0, columns: 2, rows: 8) == CGRect(x: 0, y: 0, width: 692, height: 2532))
+  }
+
+  @Test func uprightMirrorsAcrossTheDiagonal() {
+    let p = P(index: 3, column: 5, row: 1, columns: 3, rows: 1)
+    #expect(p.oriented(.landscape) == p)
+    #expect(p.oriented(.portrait) == P(index: 3, column: 1, row: 5, columns: 1, rows: 3))
+    #expect(p.oriented(.portrait).oriented(.portrait) == p)
+  }
+
+  /// Every page fits upright as it is, and each widget gets its landscape frame turned on its side.
+  @Test func everyPageFitsUprightWithItsFramesTurned() throws {
+    let wide = GridLayout.Cells(in: CGSize(width: 2532, height: 692), gap: 12)
+    let tall = GridLayout.Cells(in: CGSize(width: 692, height: 2532), gap: 12, orientation: .portrait)
+    var rng = SystemRandomNumberGenerator()
+    for _ in 0 ..< 300 {
+      let sizes = (0 ..< Int.random(in: 1 ... 10, using: &rng)).map { _ in size(.random(in: 1 ... 4, using: &rng), .random(in: 1 ... 2, using: &rng)) }
+      guard let placements = GridLayout.pack(sizes) else { continue }
+      var taken = Set<[Int]>()
+      for p in placements {
+        let q = p.oriented(.portrait)
+        #expect(q.column >= 0 && q.row >= 0 && q.column + q.columns <= 2 && q.row + q.rows <= 8)
+        for c in 0 ..< q.columns { for r in 0 ..< q.rows { #expect(taken.insert([q.column + c, q.row + r]).inserted) } }
+        let f = wide.frame(p)
+        #expect(tall.frame(q) == CGRect(x: f.minY, y: f.minX, width: f.height, height: f.width))
+      }
+    }
+  }
+
+  @Test func defaultFirstPageStandsUp() throws {
+    // The clock across the left half, eight single widgets on the right.
+    let p = try #require(GridLayout.pack([size(4, 2)] + Array(repeating: .small, count: 8))).map { $0.oriented(.portrait) }
+    #expect(p[0] == P(index: 0, column: 0, row: 0, columns: 2, rows: 4))
+    #expect(p.dropFirst().map { [$0.column, $0.row] } == [[0, 4], [1, 4], [0, 5], [1, 5], [0, 6], [1, 6], [0, 7], [1, 7]])
+  }
+
+  /// A widget lays itself out for at most 2 rows, so a long upright one is told the nearest of those shapes.
+  @Test func uprightWidgetsAreToldAShapeTheyKnow() {
+    #expect(P(index: 0, column: 0, row: 0, columns: 8, rows: 2).oriented(.portrait).size == .large)
+    #expect(P(index: 0, column: 0, row: 0, columns: 4, rows: 1).oriented(.portrait).size == .tall)
+    #expect(P(index: 0, column: 0, row: 0, columns: 2, rows: 1).oriented(.portrait).size == .tall)
+    #expect(P(index: 0, column: 0, row: 0, columns: 1, rows: 2).oriented(.portrait).size == .wide)
+  }
+
+  @Test func nativeModeEitherWayUp() {
+    #expect(EdgeIdentity.isNative(width: 2560, height: 720))
+    #expect(EdgeIdentity.isNative(width: 720, height: 2560))
+    #expect(!EdgeIdentity.isNative(width: 1920, height: 1080))
+    #expect(!EdgeIdentity.isNative(width: 2560, height: 1440))
+  }
+}
+
 @Suite struct GridPlacementTests {
   typealias P = GridLayout.Placement
 
