@@ -276,12 +276,8 @@ private struct DashboardTab: View {
   var body: some View {
     Form {
       Section(tr("터미널", "Terminal")) {
-        Text(tr("배치 편집기에서 터미널 위젯을 하나 추가할 수 있어요. 높이는 전체 높이로 고정되며, 너비는 여기서 조절해요.", "Add one terminal widget in the layout editor. Its height fills the dashboard; adjust its width here."))
+        Text(tr("배치 편집기에서 터미널 위젯을 하나 추가할 수 있어요. 높이는 전체 높이로 고정되며, 너비는 배치 편집기에서 조절해요.", "Add one terminal widget in the layout editor and set its width there. Its height fills the dashboard."))
           .font(.caption).foregroundStyle(.secondary)
-        LabeledContent(tr("너비", "Width")) {
-          Slider(value: $store.settings.terminalWidth, in: 600 ... 1900, step: 20).frame(width: 260)
-          Text("\(Int(store.settings.terminalWidth)) pt").monospacedDigit().frame(width: 64)
-        }
         LabeledContent(tr("글자 크기", "Font size")) {
           Stepper(value: $store.settings.terminalFontSize, in: 10 ... 22, step: 1) {
             Text("\(Int(store.settings.terminalFontSize)) pt").monospacedDigit()

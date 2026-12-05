@@ -45,7 +45,7 @@ private struct Stat: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(value).font(Theme.number(size)).foregroundStyle(tint).lineLimit(1)
-      Text(label).font(Theme.text(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+      Text(label).font(Theme.text(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.8)
     }
   }
 }
@@ -82,8 +82,7 @@ private struct CPUWidget: View {
         }
         .font(Theme.number(12.5, weight: .medium))
         Sparkline(values: GraphScale.smoothed(cpu.history), tint: Theme.cpu, maxValue: 1, guides: [1, 0.5])
-          .frame(height: GraphScale.trendHeight)
-          .padding(.top, 10)
+          .trendFrame()
         Spacer(minLength: 0)
       }
     }
@@ -183,27 +182,36 @@ private struct MemoryWidget: View {
           Text("/ \(Format.bytes(Double(memory.total)))").font(Theme.number(16)).foregroundStyle(Theme.textTertiary)
         }
         SegmentedMemoryBar(memory: memory).frame(height: 10)
-        HStack(spacing: 14) {
-          legend(tr("앱", "App"), memory.app, Theme.memory)
-          legend(tr("고정", "Wired"), memory.wired, Theme.heat)
-          legend(tr("압축", "Compressed"), memory.compressed, Theme.gpu)
+        // A 1×1 is too narrow for one line: the amounts go under their names there.
+        ViewThatFits(in: .horizontal) {
+          legends(stacked: false)
+          legends(stacked: true)
         }
         if memory.swapUsed > 0 {
           Text(tr("스왑", "Swap") + " \(Format.bytes(Double(memory.swapUsed))) / \(Format.bytes(Double(memory.swapTotal)))")
             .font(Theme.number(12, weight: .medium)).foregroundStyle(Theme.textSecondary)
         }
         Sparkline(values: memory.history, tint: Theme.memory, maxValue: 1, guides: [1, 0.5])
-          .frame(height: GraphScale.trendHeight)
-          .padding(.top, 10)
+          .trendFrame()
         Spacer(minLength: 0)
       }
     }
   }
 
-  private func legend(_ label: String, _ bytes: UInt64, _ color: Color) -> some View {
-    HStack(spacing: 5) {
-      Circle().fill(color).frame(width: 7, height: 7)
-      Text("\(label) \(Format.bytes(Double(bytes)))").font(Theme.number(12.5, weight: .medium)).foregroundStyle(Theme.textSecondary)
+  private func legends(stacked: Bool) -> some View {
+    HStack(spacing: 14) {
+      legend(tr("앱", "App"), memory.app, Theme.memory, stacked: stacked)
+      legend(tr("고정", "Wired"), memory.wired, Theme.heat, stacked: stacked)
+      legend(tr("압축", "Compressed"), memory.compressed, Theme.gpu, stacked: stacked)
+    }
+  }
+
+  private func legend(_ label: String, _ bytes: UInt64, _ color: Color, stacked: Bool) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 5) {
+      Circle().fill(color).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
+      Text("\(label)\(stacked ? "\n" : " ")\(Format.bytes(Double(bytes)))")
+        .font(Theme.number(12.5, weight: .medium)).foregroundStyle(Theme.textSecondary)
+        .lineLimit(stacked ? 2 : 1)
     }
   }
 }
@@ -399,9 +407,16 @@ private struct BluetoothList: View {
     VStack(alignment: .leading, spacing: 8) {
       ForEach(devices.prefix(limit)) { d in
         HStack(spacing: 10) {
-          Text(d.name).font(Theme.text(13.5, weight: .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-          if let detail = d.detail {
-            Text(detail).font(Theme.number(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+          let name = Text(d.name).font(Theme.text(13.5, weight: .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+          // The per-part levels only show where they fit beside the whole name.
+          ViewThatFits(in: .horizontal) {
+            if let detail = d.detail {
+              HStack(spacing: 10) {
+                name
+                Text(detail).font(Theme.number(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+              }
+            }
+            name
           }
           Spacer()
           UsageBar(value: Double(d.batteryPercent) / 100, tint: d.batteryPercent <= 20 ? Theme.critical : Theme.battery, height: 6)
@@ -488,6 +503,15 @@ private struct SystemWidget: View {
     case .serious: return Theme.heat
     default: return Theme.critical
     }
+  }
+}
+
+private extension View {
+  /// Trend graph height, giving way where the card's other content needs the room.
+  func trendFrame() -> some View {
+    frame(minHeight: 60, maxHeight: GraphScale.trendHeight)
+      .padding(.top, 10)
+      .layoutPriority(1)
   }
 }
 

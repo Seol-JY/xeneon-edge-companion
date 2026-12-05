@@ -11,6 +11,12 @@ public enum EdgeIdentity {
   public static let productName = "XENEON EDGE"
   public static let nativeSize = CGSize(width: 2560, height: 720)
 
+  /// Whether a mode of `width` × `height` pixels is the native one, with the Edge lying or standing upright.
+  public static func isNative(width: Int, height: Int) -> Bool {
+    let native = (Int(nativeSize.width), Int(nativeSize.height))
+    return (width, height) == native || (height, width) == native
+  }
+
   /// WCH touch controller. Touch data arrives on its mouse-emulation interface.
   public static let touchVendorID = 0x27C0
   public static let touchProductID = 0x0859
