@@ -146,6 +146,7 @@ struct WidgetHost: View {
     case .sleep: SleepWidget()
     case .discord: DiscordWidget(id: slot.id)
     case .homeTemperature: HomeTemperatureWidget()
+    case .smartThings: SmartThingsWidget(id: slot.id, options: slot.options)
     case .web: WebWidget(address: slot.options.webURL, zoom: slot.options.webZoom, web: .of(slot.id))
     case .media: MediaWidget(slotID: slot.id)
     case .spacer: Color.clear

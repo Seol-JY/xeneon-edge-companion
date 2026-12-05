@@ -312,6 +312,7 @@ private struct WidgetSection: View {
     case .launcher: LauncherSection(options: options)
     case .aiUsage: UsageSection()
     case .discord: DiscordSection(store: store)
+    case .smartThings: SmartThingsSection(store: store, options: options)
     case .clock, .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature, .spacer:
       Section(slot.kind.title) {
         Text(tr("이 위젯은 크기와 위치 말고는 설정이 없어요.", "This widget has no settings besides its size and place."))
@@ -340,6 +341,7 @@ extension WidgetKind {
     case .sleep: return tr("잠자기", "Sleep")
     case .discord: return "Discord"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
+    case .smartThings: return "SmartThings"
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")
     case .spacer: return tr("빈 공간", "Empty space")

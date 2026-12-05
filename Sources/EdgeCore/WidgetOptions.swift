@@ -28,6 +28,10 @@ public struct WidgetOptions: Codable, Equatable, Sendable {
     LauncherItem(title: "Activity Monitor", target: "com.apple.ActivityMonitor"),
     LauncherItem(title: "System Settings", target: "com.apple.systempreferences"),
   ]
+  /// The SmartThings location a widget shows ("" for all), the devices it leaves out, and whether it lists scenes.
+  public var smartThingsLocation = ""
+  public var smartThingsHidden: [String] = []
+  public var smartThingsScenes = true
 
   public init() {}
 
@@ -42,6 +46,9 @@ public struct WidgetOptions: Codable, Equatable, Sendable {
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     terminalSession = v(.terminalSession, terminalSession)
     launcherItems = v(.launcherItems, launcherItems)
+    smartThingsLocation = v(.smartThingsLocation, smartThingsLocation)
+    smartThingsHidden = v(.smartThingsHidden, smartThingsHidden)
+    smartThingsScenes = v(.smartThingsScenes, smartThingsScenes)
   }
 
   /// The one set all widgets shared in earlier versions, saved under the same names among the app's

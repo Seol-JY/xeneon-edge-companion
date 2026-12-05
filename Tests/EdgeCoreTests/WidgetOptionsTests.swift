@@ -26,6 +26,7 @@ import Testing
     #expect(options.launcherItems.map(\.target) == ["com.apple.mail"])
     // The session the one terminal had so far.
     #expect(options.terminalSession == "edge")
+    #expect(options.smartThingsLocation.isEmpty && options.smartThingsHidden.isEmpty && options.smartThingsScenes)
   }
 
   @Test func anEmptiedLauncherStaysEmpty() throws {
@@ -48,6 +49,9 @@ import Testing
     options.webURL = "example.com"
     options.terminalSession = "edge-2"
     options.launcherItems.removeLast()
+    options.smartThingsLocation = "loc1"
+    options.smartThingsHidden = ["d-light"]
+    options.smartThingsScenes = false
     #expect(try JSONDecoder().decode(WidgetOptions.self, from: JSONEncoder().encode(options)) == options)
   }
 }

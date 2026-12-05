@@ -21,6 +21,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case discord
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
+  /// The house's SmartThings devices to switch, lock and adjust, and its scenes.
+  case smartThings
   /// A full-height terminal, at least two columns wide.
   case terminal
   /// A web page (address in `WidgetOptions.webURL`).
@@ -39,15 +41,25 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   var usesOptions: Bool {
     switch self {
     case .web, .terminal, .launcher: return true
+    case .smartThings: return true
     default: return false
     }
   }
 
   /// Smallest footprint the widget works at.
-  var minimumSize: WidgetSize { self == .terminal ? .large : .small }
+  var minimumSize: WidgetSize {
+    if self == .smartThings { return .wide }
+    return self == .terminal ? .large : .small
+  }
 
   /// Footprint when added from the layout editor.
-  var initialSize: WidgetSize { self == .terminal ? WidgetSize(columns: 4, rows: 2) : .small }
+  var initialSize: WidgetSize {
+    switch self {
+    case .terminal: return WidgetSize(columns: 4, rows: 2)
+    case .smartThings: return WidgetSize(columns: 8, rows: 2)
+    default: return .small
+    }
+  }
 
   /// Kinds from earlier versions, folded into the current ones (nil: dropped).
   static func migrating(_ raw: String) -> WidgetKind? {
@@ -191,6 +203,10 @@ struct AppSettings: Codable, Equatable {
   var homeTemperatureLabel = ""
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
+  /// The user's own SmartThings API app (OAuth-In) and the address it sends the browser back to; its
+  /// secret and tokens are in the keychain.
+  var smartThingsClientID = ""
+  var smartThingsRedirectURI = SmartThingsOAuth.defaultRedirectURI
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -248,7 +264,7 @@ struct AppSettings: Codable, Equatable {
     }
     unplacedOptions = v(.unplacedOptions, unplacedOptions)
     if let sharedOptions {
-      for kind in WidgetKind.allCases where kind.usesOptions { unplacedOptions[kind.rawValue] = sharedOptions }
+      for kind in [WidgetKind.web, .terminal, .launcher] { unplacedOptions[kind.rawValue] = sharedOptions }
       for p in pages.indices {
         for s in pages[p].slots.indices where pages[p].slots[s].kind.usesOptions {
           pages[p].slots[s].options = sharedOptions
@@ -260,6 +276,8 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
     discordClientID = v(.discordClientID, discordClientID)
+    smartThingsClientID = v(.smartThingsClientID, smartThingsClientID)
+    smartThingsRedirectURI = v(.smartThingsRedirectURI, smartThingsRedirectURI)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     profiles = v(.profiles, profiles)

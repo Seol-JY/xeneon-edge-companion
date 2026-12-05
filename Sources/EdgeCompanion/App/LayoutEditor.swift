@@ -250,6 +250,7 @@ extension WidgetKind {
     case .sleep: return "moon.fill"
     case .discord: return "headphones"
     case .homeTemperature: return "thermometer.medium"
+    case .smartThings: return "house.fill"
     case .web: return "globe"
     case .media: return "photo.on.rectangle.angled"
     case .spacer: return "square.dashed"

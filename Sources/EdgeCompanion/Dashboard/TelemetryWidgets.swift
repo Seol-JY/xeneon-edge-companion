@@ -18,6 +18,7 @@ struct TelemetryWidget: View {
     case .battery: BatteryWidget(battery: hub.battery, bluetooth: hub.bluetooth, sensors: hub.sensors).retaining(.battery).retaining(.bluetooth).retaining(.sensors)
     case .system: SystemWidget(id: slotID, system: hub.system, cpu: hub.cpu).retaining(.system).retaining(.cpu)
     case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .discord, .homeTemperature, .web, .media, .spacer: EmptyView()
+    case .smartThings: EmptyView()
     }
   }
 }
