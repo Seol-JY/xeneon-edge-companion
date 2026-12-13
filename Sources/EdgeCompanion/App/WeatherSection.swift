@@ -2,63 +2,96 @@ import EdgeCore
 import MapKit
 import SwiftUI
 
-/// Settings → Dashboard → Weather: the place (typed, or the Mac's location), the model and the unit.
-struct WeatherSection: View {
-  @ObservedObject private var store = SettingsStore.shared
+/// Finding a place: typed with suggestions, or the Mac's own location. Rows for a form section.
+struct PlaceRows: View {
+  @Binding var place: WeatherPlace?
   @StateObject private var finder = PlaceFinder()
   @State private var query = ""
+
+  var body: some View {
+    LabeledContent(tr("지역", "Place")) {
+      if let place {
+        Text(Self.label(place)).lineLimit(1)
+        Button(tr("지우기", "Clear")) { self.place = nil }
+      } else {
+        Text(tr("선택 안 됨", "Not set")).foregroundStyle(.secondary)
+      }
+    }
+    HStack {
+      TextField(tr("지역 찾기", "Find a place"), text: $query, prompt: Text(tr("도시, 구, 동 이름", "City, district or neighborhood")))
+        .onChange(of: query) { _, text in finder.suggest(text) }
+      Button {
+        finder.locate(done: choose)
+      } label: {
+        Label(tr("현재 위치 사용", "Use current location"), systemImage: "location.fill")
+      }
+      .disabled(finder.isLocating)
+      .fixedSize()
+    }
+    ForEach(finder.suggestions, id: \.self) { suggestion in
+      Button {
+        finder.resolve(suggestion, done: choose)
+      } label: {
+        HStack(spacing: 8) {
+          Image(systemName: "mappin.circle.fill").foregroundStyle(.secondary)
+          Text(suggestion.title).lineLimit(1)
+          Text(suggestion.subtitle).foregroundStyle(.secondary).lineLimit(1)
+          Spacer()
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+    }
+    if let problem = finder.problem {
+      HStack {
+        Text(Self.message(problem)).font(.caption).foregroundStyle(.orange)
+        if problem == .locationDenied {
+          Button(tr("시스템 설정 열기", "Open System Settings")) { Permissions.openLocationSettings() }.controlSize(.small)
+        }
+      }
+    }
+  }
+
+  private func choose(_ found: WeatherPlace) {
+    var found = found
+    if found.name.isEmpty { found.name = tr("현재 위치", "Current location") }
+    place = found
+    query = ""
+  }
+
+  private static func label(_ place: WeatherPlace) -> String {
+    place.region.isEmpty ? place.name : "\(place.name) · \(place.region)"
+  }
+
+  private static func message(_ problem: PlaceFinder.Problem) -> String {
+    switch problem {
+    case .search: return tr("지역을 찾지 못했어요. 인터넷 연결을 확인해 주세요.", "Couldn't find the place. Check the internet connection.")
+    case .locationDenied: return tr("위치 서비스에서 EdgeCompanion을 허용해 주세요.", "Allow EdgeCompanion in Location Services.")
+    case .locationUnavailable: return tr("현재 위치를 알 수 없어요. 지역을 직접 찾아 주세요.", "Couldn't get the current location. Find the place by name.")
+    }
+  }
+}
+
+/// One weather widget's settings: its place and where its forecast comes from. The unit and the
+/// KMA key are the same for every weather widget.
+struct WeatherSection: View {
+  @Binding var place: WeatherPlace?
+  @Binding var source: WeatherSource
+  @ObservedObject private var store = SettingsStore.shared
   @State private var key = ""
   @State private var hasKey = WeatherKeychain.get(WeatherKeychain.kmaKey) != nil
 
   var body: some View {
     Section(tr("날씨", "Weather")) {
-      LabeledContent(tr("지역", "Place")) {
-        if let place = store.settings.weatherPlace {
-          Text(Self.label(place)).lineLimit(1)
-          Button(tr("지우기", "Clear")) { store.settings.weatherPlace = nil }
-        } else {
-          Text(tr("선택 안 됨", "Not set")).foregroundStyle(.secondary)
-        }
-      }
-      HStack {
-        TextField(tr("지역 찾기", "Find a place"), text: $query, prompt: Text(tr("도시, 구, 동 이름", "City, district or neighborhood")))
-          .onChange(of: query) { _, text in finder.suggest(text) }
-        Button {
-          finder.locate(done: choose)
-        } label: {
-          Label(tr("현재 위치 사용", "Use current location"), systemImage: "location.fill")
-        }
-        .disabled(finder.isLocating)
-        .fixedSize()
-      }
-      ForEach(finder.suggestions, id: \.self) { suggestion in
-        Button {
-          finder.resolve(suggestion, done: choose)
-        } label: {
-          HStack(spacing: 8) {
-            Image(systemName: "mappin.circle.fill").foregroundStyle(.secondary)
-            Text(suggestion.title).lineLimit(1)
-            Text(suggestion.subtitle).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
-          }
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-      }
-      if let problem = finder.problem {
-        HStack {
-          Text(Self.message(problem)).font(.caption).foregroundStyle(.orange)
-          if problem == .locationDenied {
-            Button(tr("시스템 설정 열기", "Open System Settings")) { Permissions.openLocationSettings() }.controlSize(.small)
-          }
-        }
-      }
-      Picker(tr("예보 출처", "Forecast from"), selection: $store.settings.weatherSource) {
+      PlaceRows(place: $place)
+      Picker(tr("예보 출처", "Forecast from"), selection: $source) {
         Text(Self.title(.kma)).tag(WeatherSource.kma)
         Divider()
         ForEach(WeatherSource.allCases.filter { $0 != .kma }, id: \.self) { Text(Self.title($0)).tag($0) }
       }
-      if store.settings.weatherSource == .kma { kmaKey }
+      if source == .kma { kmaKey }
+    }
+    Section(tr("모든 날씨 위젯", "Every weather widget")) {
       Picker(tr("온도 단위", "Temperature unit"), selection: $store.settings.weatherUnit) {
         Text(tr("시스템 설정", "System")).tag(WeatherUnit.system)
         Text("°C").tag(WeatherUnit.celsius)
@@ -69,7 +102,7 @@ struct WeatherSection: View {
                 "Places are found with Apple Maps, and the chosen place's coordinates are sent to the forecast's source. The Mac's location is read only when you click Use current location."))
           .foregroundStyle(.secondary)
         Spacer()
-        if store.settings.weatherSource == .kma {
+        if source == .kma {
           Link(tr("날씨 데이터: 기상청", "Weather data by KMA"), destination: URL(string: "https://www.data.go.kr/data/15084084/openapi.do")!)
         } else {
           Link(tr("날씨 데이터: Open-Meteo.com", "Weather data by Open-Meteo.com"), destination: URL(string: "https://open-meteo.com/")!)
@@ -106,18 +139,7 @@ struct WeatherSection: View {
     WeatherKeychain.set(value?.trimmingCharacters(in: .whitespacesAndNewlines), for: WeatherKeychain.kmaKey)
     hasKey = WeatherKeychain.get(WeatherKeychain.kmaKey) != nil
     key = ""
-    WeatherModel.shared.keyChanged()
-  }
-
-  private func choose(_ place: WeatherPlace) {
-    var place = place
-    if place.name.isEmpty { place.name = tr("현재 위치", "Current location") }
-    store.settings.weatherPlace = place
-    query = ""
-  }
-
-  private static func label(_ place: WeatherPlace) -> String {
-    place.region.isEmpty ? place.name : "\(place.name) · \(place.region)"
+    WeatherModel.keyChanged()
   }
 
   private static func title(_ source: WeatherSource) -> String {
@@ -129,14 +151,6 @@ struct WeatherSection: View {
     case .jma: return tr("JMA (일본, 강수 확률 없음)", "JMA (Japan, no chance of rain)")
     case .icon: return tr("DWD ICON (독일)", "DWD ICON (Germany)")
     case .gem: return tr("GEM (캐나다)", "GEM (Canada)")
-    }
-  }
-
-  private static func message(_ problem: PlaceFinder.Problem) -> String {
-    switch problem {
-    case .search: return tr("지역을 찾지 못했어요. 인터넷 연결을 확인해 주세요.", "Couldn't find the place. Check the internet connection.")
-    case .locationDenied: return tr("위치 서비스에서 EdgeCompanion을 허용해 주세요.", "Allow EdgeCompanion in Location Services.")
-    case .locationUnavailable: return tr("현재 위치를 알 수 없어요. 지역을 직접 찾아 주세요.", "Couldn't get the current location. Find the place by name.")
     }
   }
 }

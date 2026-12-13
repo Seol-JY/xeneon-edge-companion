@@ -135,7 +135,7 @@ struct WebWidget: View {
         WidgetCard {
           VStack(alignment: .leading, spacing: 10) {
             Image(systemName: "globe").font(.system(size: 28, weight: .semibold)).foregroundStyle(Theme.textSecondary)
-            Text(tr("설정 > 대시보드에서 띄울 웹페이지 주소를 넣어 주세요", "Set the page to show in Settings > Dashboard"))
+            Text(tr("설정 → 위젯에서 이 위젯을 눌러 주소를 넣어 주세요", "Pick this widget in Settings → Widgets and enter an address"))
               .font(Theme.text(15, weight: .medium))
               .foregroundStyle(Theme.textSecondary)
           }

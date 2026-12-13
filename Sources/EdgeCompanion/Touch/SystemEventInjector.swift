@@ -50,6 +50,8 @@ final class SystemEventInjector {
         post(.leftMouseUp, at: p, button: .left, clickCount: count)
         usleep(10000)
         returnCursor()
+      case .hold:
+        break   // Only the dashboard has something to open.
       case let .rightClick(p):
         borrowCursor(to: p)
         usleep(8000)

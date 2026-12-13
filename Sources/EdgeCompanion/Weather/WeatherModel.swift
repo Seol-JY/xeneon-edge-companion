@@ -15,10 +15,43 @@ enum WeatherUnit: String, Codable, CaseIterable {
   }
 }
 
-/// Forecast for the place chosen in Settings, fetched only while a weather widget is on screen.
+/// The forecast for one place from one source, fetched only while a widget showing it is on screen.
+/// Widgets asking for the same place and source share a model, and with it the requests.
 @MainActor final class WeatherModel: ObservableObject {
-  static let shared = WeatherModel()
   private static let interval: TimeInterval = 15 * 60
+  private static var models: [Request: WeatherModel] = [:]
+  private static var settings: AnyCancellable?
+
+  static func of(_ place: WeatherPlace, source: WeatherSource) -> WeatherModel {
+    let request = Request(place: place, source: source)
+    if let model = models[request] { return model }
+    let model = WeatherModel(request)
+    models[request] = model
+    // Forecasts nothing shows any more are let go once the settings stop asking for them.
+    if settings == nil {
+      settings = SettingsStore.shared.$settings.map(\.slots).removeDuplicates().receive(on: RunLoop.main)
+        .sink { _ in MainActor.assumeIsolated { prune() } }
+    }
+    return model
+  }
+
+  private static func prune() {
+    let settings = SettingsStore.shared.settings
+    let wanted = Set(settings.slots.compactMap { slot -> Request? in
+      guard let place = slot.options.place else { return nil }
+      switch slot.kind {
+      case .weather: return Request(place: place, source: slot.weatherSource)
+      case .clock: return Request(place: place, source: settings.weatherSource(for: place))
+      default: return nil
+      }
+    })
+    models = models.filter { wanted.contains($0.key) || $0.value.users > 0 }
+  }
+
+  /// The KMA service key was saved or removed in Settings.
+  static func keyChanged() {
+    models.values.forEach { $0.restart() }
+  }
 
   /// Why nothing new could be shown.
   enum Problem: Equatable {
@@ -42,8 +75,8 @@ enum WeatherUnit: String, Codable, CaseIterable {
   /// The shown values are old enough to be misleading.
   var isStale: Bool { updated.map { Date().timeIntervalSince($0) > 3600 } ?? false }
 
-  private var place: WeatherPlace?
-  private var source = WeatherSource.auto
+  private let place: WeatherPlace
+  private let source: WeatherSource
   private var users = 0
   private var timer: Timer?
   private var task: Task<Void, Never>?
@@ -51,10 +84,9 @@ enum WeatherUnit: String, Codable, CaseIterable {
   private var nextAttempt = Date.distantPast
   private var cancellables = Set<AnyCancellable>()
 
-  private init() {
-    SettingsStore.shared.$settings.map { Request(place: $0.weatherPlace, source: $0.weatherSource) }.removeDuplicates()
-      .sink { [weak self] request in self?.requestChanged(request) }
-      .store(in: &cancellables)
+  private init(_ request: Request) {
+    place = request.place
+    source = request.source
     NotificationCenter.default.publisher(for: .edgeDashboardSuspensionChanged)
       .sink { [weak self] _ in self?.refreshIfDue() }
       .store(in: &cancellables)
@@ -79,14 +111,12 @@ enum WeatherUnit: String, Codable, CaseIterable {
     timer = nil
   }
 
-  private struct Request: Equatable {
-    var place: WeatherPlace?
+  private struct Request: Hashable {
+    var place: WeatherPlace
     var source: WeatherSource
   }
 
-  private func requestChanged(_ request: Request) {
-    place = request.place
-    source = request.source
+  private func restart() {
     task?.cancel()
     task = nil
     forecast = nil
@@ -97,14 +127,9 @@ enum WeatherUnit: String, Codable, CaseIterable {
     refreshIfDue()
   }
 
-  /// The KMA service key was saved or removed in Settings.
-  func keyChanged() {
-    requestChanged(Request(place: place, source: source))
-  }
-
   private func refreshIfDue() {
-    guard users > 0, !TelemetryHub.shared.isSuspended, task == nil, Date() >= nextAttempt, let place else { return }
-    let source = source
+    guard users > 0, !TelemetryHub.shared.isSuspended, task == nil, Date() >= nextAttempt else { return }
+    let place = place, source = source
     task = Task { [weak self] in
       let result: Result<WeatherForecast, Error>
       do {
@@ -112,8 +137,7 @@ enum WeatherUnit: String, Codable, CaseIterable {
       } catch {
         result = .failure(error)
       }
-      // A reply for a place or source that has since been changed is dropped.
-      guard let self, !Task.isCancelled, self.place == place, self.source == source else { return }
+      guard let self, !Task.isCancelled else { return }
       self.finish(result)
     }
   }

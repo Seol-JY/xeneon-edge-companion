@@ -6,6 +6,10 @@ extension Notification.Name {
   static let edgeDashboardSwipe = Notification.Name("EdgeDashboardSwipe")
   /// Posted with the start point (dashboard top-left coordinates) of an upward swipe.
   static let edgeDashboardSwipeUp = Notification.Name("EdgeDashboardSwipeUp")
+  /// Posted with the point (dashboard top-left coordinates) a finger has rested on for two seconds.
+  static let edgeDashboardHold = Notification.Name("EdgeDashboardHold")
+  /// Posted with the id of a widget whose settings should open on the main display.
+  static let edgeOpenWidgetSettings = Notification.Name("EdgeOpenWidgetSettings")
 }
 
 struct DashboardSwipe {
@@ -33,6 +37,10 @@ struct DashboardView: View {
     let current = index(in: s.pages)
     GeometryReader { geo in
       pages(s, current: current, width: geo.size.width)
+        .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardHold)) { note in
+          guard let point = note.object as? CGPoint, s.pages.indices.contains(current) else { return }
+          openSettings(at: point, on: s.pages[current], in: geo.size)
+        }
     }
     .overlay { NotificationOverlay() }
     .background(Theme.background)
@@ -61,8 +69,8 @@ struct DashboardView: View {
     let count = s.pages.count
     ZStack {
       if count > 0 {
-        PageGrid(page: s.pages[current], terminalWidth: s.terminalWidth)
-          .padding(Theme.padding)
+        PageGrid(page: s.pages[current])
+          .padding(Theme.pagePadding)
           .frame(width: width)
           .compositingGroup()
           .id(s.pages[current].id)
@@ -82,6 +90,18 @@ struct DashboardView: View {
           .transition(.opacity)
       }
     }
+  }
+
+  /// Holding a widget opens its settings on the main display. The terminal and a web page are
+  /// left alone: a finger resting there is reading or selecting.
+  private func openSettings(at point: CGPoint, on page: DashboardPage, in size: CGSize) {
+    let inset = Theme.pagePadding
+    let cells = EdgeGrid.Cells(in: CGSize(width: size.width - inset.leading - inset.trailing, height: size.height - inset.top - inset.bottom), gap: Theme.gap)
+    let local = CGPoint(x: point.x - inset.leading, y: point.y - inset.top)
+    guard let placement = page.placements.first(where: { cells.frame($0.spot, $0.size).contains(local) }) else { return }
+    let slot = page.slots[placement.index]
+    guard slot.kind != .terminal, slot.kind != .web else { return }
+    NotificationCenter.default.post(name: .edgeOpenWidgetSettings, object: slot.id)
   }
 
   private func go(to target: Int, in pages: [DashboardPage]) {
@@ -106,28 +126,22 @@ struct DashboardView: View {
 
 }
 
-/// One page: widgets packed into two rows. Every cell gets an exact frame, so a value changing
+/// One page: its widgets on the fixed grid. Every cell gets an exact frame, so a value changing
 /// inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
   let page: DashboardPage
-  var terminalWidth: CGFloat = SettingsStore.shared.settings.terminalWidth
 
   var body: some View {
     GeometryReader { geo in
-      let layout = GridLayout.pack(page.slots.map { $0.kind == .terminal ? .tall : $0.size })
-      let terminalColumn = layout.placements.first { page.slots[$0.index].kind == .terminal }?.column
-      let metrics = GridLayout.columnMetrics(count: layout.columnCount, width: geo.size.width,
-                                            gap: Theme.gap, fixedColumn: terminalColumn, fixedWidth: terminalWidth)
-      let cellH = (geo.size.height - Theme.gap) / 2
+      let cells = EdgeGrid.Cells(in: geo.size, gap: Theme.gap)
       ZStack(alignment: .topLeading) {
-        ForEach(layout.placements, id: \.index) { p in
-          let slot = page.slots[p.index]
-          let w = metrics.widths[p.column ..< p.column + p.columns].reduce(0, +) + Theme.gap * CGFloat(p.columns - 1)
-          let h = cellH * CGFloat(p.rows) + Theme.gap * CGFloat(p.rows - 1)
-          WidgetHost(slot: slot)
-            .frame(width: floor(w), height: floor(h))
+        ForEach(page.placements, id: \.index) { p in
+          let frame = cells.frame(p.spot, p.size)
+          WidgetHost(slot: page.slots[p.index])
+            .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
-            .offset(x: floor(metrics.origins[p.column]), y: floor((cellH + Theme.gap) * CGFloat(p.row)))
+            .offset(x: floor(frame.minX), y: floor(frame.minY))
+            .id(page.slots[p.index].id)
         }
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -159,13 +173,13 @@ struct WidgetHost: View {
   var body: some View {
     switch slot.kind {
     case .terminal: TerminalCard(session: TerminalSession.shared)
-    case .clock: ClockWidget(id: slot.id, size: slot.size)
-    case .launcher: LauncherWidget(items: SettingsStore.shared.settings.launcherItems)
+    case .clock: ClockWidget(id: slot.id, size: slot.size, options: slot.clockOptions, place: slot.options.place)
+    case .launcher: LauncherWidget(items: slot.launcherItems)
     case .aiUsage: UsageWidget()
     case .timer: TimerWidget()
     case .volume: VolumeWidget(id: slot.id)
     case .sleep: SleepWidget()
-    case .weather: WeatherWidget()
+    case .weather: WeatherWidget(place: slot.options.place, source: slot.weatherSource)
     case .discord: DiscordWidget(id: slot.id)
     case .spotify: SpotifyWidget()
     case .homeTemperature: HomeTemperatureWidget()

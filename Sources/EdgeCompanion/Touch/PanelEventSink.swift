@@ -31,6 +31,11 @@ final class PanelEventSink {
       case let .rightClick(p):
         post(.rightMouseDown, at: p, clickCount: 1, in: window)
         post(.rightMouseUp, at: p, clickCount: 1, in: window)
+      case let .hold(p):
+        // SwiftUI's global space in the hosting view has a top-left origin.
+        let w = windowPoint(p, in: window)
+        let height = window.contentView?.bounds.height ?? window.frame.height
+        NotificationCenter.default.post(name: .edgeDashboardHold, object: CGPoint(x: w.x, y: height - w.y))
       case let .scroll(p, dx, dy, phase):
         if phase == .began {
           scrollTarget = hitView(at: p, in: window)

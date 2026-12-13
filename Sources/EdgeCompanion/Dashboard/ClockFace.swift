@@ -1,28 +1,42 @@
 import EdgeCore
 import SwiftUI
 
-/// The clock widget's own page: the time in the style picked in Settings, the date, and as many
+/// The clock widget's own page: the time in the style picked for this clock, the date, and as many
 /// world clocks and details as the card has room for.
 struct ClockFace: View {
+  let options: ClockOptions
+  let place: WeatherPlace?
   @ObservedObject private var store = SettingsStore.shared
-  @ObservedObject private var weather = WeatherModel.shared
 
   var body: some View {
-    let options = store.settings.clock
-    let place = store.settings.weatherPlace
+    // The forecast is only fetched while something on the clock uses it.
+    if let place, options.details.contains(.weather) {
+      let model = WeatherModel.of(place, source: store.settings.weatherSource(for: place))
+      Forecast(model: model) { forecast, outdated in face(forecast: forecast, outdated: outdated) }
+        .id(ObjectIdentifier(model))
+    } else {
+      face(forecast: nil, outdated: false)
+    }
+  }
+
+  private func face(forecast: WeatherForecast?, outdated: Bool) -> some View {
     // Aligned to the minute, so a clock without seconds still turns on time.
     let start = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 60).rounded(.down) * 60)
-    TimelineView(.periodic(from: start, by: options.showSeconds ? 1 : 60)) { context in
-      ClockContent(options: options, now: context.date, place: place, forecast: weather.forecast,
-                   fahrenheit: store.settings.weatherUnit.isFahrenheit, outdated: weather.failed && weather.isStale)
+    return TimelineView(.periodic(from: start, by: options.showSeconds ? 1 : 60)) { context in
+      ClockContent(options: options, now: context.date, place: place, forecast: forecast,
+                   fahrenheit: store.settings.weatherUnit.isFahrenheit, outdated: outdated)
     }
-    .background {
-      // The forecast is only fetched while something on the clock uses it.
-      if place != nil, options.details.contains(.weather) {
-        Color.clear
-          .onAppear { weather.retain() }
-          .onDisappear { weather.release() }
-      }
+  }
+
+  /// Keeps a forecast in use while the clock showing it is on screen.
+  private struct Forecast<Content: View>: View {
+    @ObservedObject var model: WeatherModel
+    @ViewBuilder let content: (WeatherForecast?, Bool) -> Content
+
+    var body: some View {
+      content(model.forecast, model.failed && model.isStale)
+        .onAppear { model.retain() }
+        .onDisappear { model.release() }
     }
   }
 }

@@ -24,7 +24,9 @@ enum Theme {
 
   static let cornerRadius: CGFloat = 18
   static let gap: CGFloat = 12
-  static let padding: CGFloat = 14
+  /// Around a dashboard page. With the gap, this leaves the Edge's 2560 × 720 for seven columns of
+  /// 352 pt and two rows of 340 pt, all on whole points.
+  static let pagePadding = EdgeInsets(top: 14, leading: 12, bottom: 14, trailing: 12)
 
   /// Figures with fixed-width digits so changing values don't shift the layout.
   static func number(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {

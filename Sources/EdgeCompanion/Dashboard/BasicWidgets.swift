@@ -7,13 +7,16 @@ import SwiftUI
 struct ClockWidget: View {
   let id: UUID
   var size: WidgetSize = .small
+  var options = ClockOptions()
+  /// For the weather and the sun times among the clock's details.
+  var place: WeatherPlace?
   @ObservedObject private var music = MusicController.shared
 
   var body: some View {
     PagedCard(id: id, count: music.isActive ? 2 : 1) { page in
       if page == 1 { NowPlayingBackdrop() }
     } content: { page in
-      if page == 1 { NowPlayingView() } else { ClockFace() }
+      if page == 1 { NowPlayingView() } else { ClockFace(options: options, place: place) }
     }
     .onAppear {
       music.start()

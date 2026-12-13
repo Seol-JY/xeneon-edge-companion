@@ -2,7 +2,8 @@ import AppKit
 import EdgeCore
 import SwiftUI
 
-/// Settings as a sidebar of panes: the app's own, then one per widget that has something to set.
+/// Settings as a sidebar of panes. Everything about a widget is under Widgets: pick it on the
+/// picture of the dashboard and its settings appear below.
 struct SettingsView: View {
   let app: AppDelegate
   @ObservedObject var store: SettingsStore
@@ -10,12 +11,16 @@ struct SettingsView: View {
   @ObservedObject var touch: TouchController
   @ObservedObject var color: ColorService
   @ObservedObject var kiosk: KioskController
+  @ObservedObject private var focus = SettingsFocus.shared
   @State private var pane: SettingsPane? = .general
+  @State private var pageIndex = 0
+  @State private var selected: UUID?
 
   static let size = CGSize(width: 920, height: 720)
 
   var body: some View {
-    HStack(spacing: 0) {
+    // The system's own split view, so the sidebar looks and behaves like the one in System Settings.
+    NavigationSplitView(columnVisibility: .constant(.all)) {
       List(selection: $pane) {
         Section {
           row(.general)
@@ -23,33 +28,38 @@ struct SettingsView: View {
           row(.color)
         }
         Section(tr("대시보드", "Dashboard")) {
-          row(.layout)
+          row(.widgets)
           row(.notifications)
         }
-        Section(tr("위젯", "Widgets")) {
-          // Widgets on the dashboard first; the rest can be set up ahead of placing them.
-          ForEach(SettingsPane.widgets.filter(placed.contains) + SettingsPane.widgets.filter { !placed.contains($0) }) { kind in
-            row(.widget(kind), dimmed: !placed.contains(kind))
-          }
+        Section(tr("연결", "Connections")) {
+          row(.discord)
+          row(.usage)
         }
         Section {
           row(.diagnostics)
         }
       }
-      .listStyle(.sidebar)
-      .frame(width: 210)
-      Divider()
+      .navigationSplitViewColumnWidth(min: 190, ideal: 190, max: 190)
+      .toolbar(removing: .sidebarToggle)
+    } detail: {
       detail.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .frame(width: Self.size.width, height: Self.size.height)
+    .onAppear { show(focus.widget) }
+    .onChange(of: focus.widget) { _, id in show(id) }
   }
 
-  private var placed: Set<WidgetKind> { Set(store.settings.pages.flatMap { $0.slots.map(\.kind) }) }
+  /// Turns to a widget held on the Edge.
+  private func show(_ id: UUID?) {
+    guard let id, let page = store.settings.pageIndex(of: id) else { return }
+    pane = .widgets
+    pageIndex = page
+    selected = id
+    focus.widget = nil
+  }
 
-  private func row(_ pane: SettingsPane, dimmed: Bool = false) -> some View {
-    Label(pane.title, systemImage: pane.symbol)
-      .foregroundStyle(dimmed ? .secondary : .primary)
-      .tag(pane)
+  private func row(_ pane: SettingsPane) -> some View {
+    Label(pane.title, systemImage: pane.symbol).tag(pane)
   }
 
   @ViewBuilder private var detail: some View {
@@ -57,63 +67,39 @@ struct SettingsView: View {
     case .general: GeneralTab(app: app, store: store, model: model)
     case .touch: TouchTab(app: app, store: store, touch: touch)
     case .color: ColorTab(store: store, model: model, color: color)
-    case .layout:
+    case .widgets:
       Form {
-        Section(tr("위젯 배치", "Widget layout")) {
-          LayoutEditor(store: store) { pane = .widget($0) }
+        Section {
+          LayoutEditor(store: store, pageIndex: $pageIndex, selected: $selected)
+        }
+        if let selected, let slot = store.settings.slot(selected), store.settings.pageIndex(of: selected) == pageIndex {
+          WidgetInspector(store: store, slot: slot, pageIndex: $pageIndex, selected: $selected) { pane = $0 }
+            // Each widget's sections keep their own drafts.
+            .id(selected)
         }
       }
       .formStyle(.grouped)
-    case .notifications:
-      Form { NotificationSection(store: store) }.formStyle(.grouped)
-    case let .widget(kind):
-      Form {
-        switch kind {
-        case .clock: ClockSection(store: store)
-        case .weather: WeatherSection()
-        case .calendar: CalendarSection(store: store)
-        case .aiUsage: UsageSection()
-        case .web: WebPageSection(store: store)
-        case .discord: DiscordSection(store: store)
-        case .launcher: LauncherSection(store: store)
-        case .terminal: TerminalSection(store: store)
-        default: EmptyView()
-        }
-        if !placed.contains(kind) {
-          Section {
-            LabeledContent {
-              Button(tr("배치 열기", "Open layout")) { pane = .layout }
-            } label: {
-              SettingLabel(tr("아직 대시보드에 없어요", "Not on the dashboard yet"),
-                           tr("위젯 배치에서 추가하면 Edge에 나와요.", "Add it in the widget layout to show it on the Edge."))
-            }
-          }
-        }
-      }
-      .formStyle(.grouped)
-      // Each widget's section keeps its own state, so one pane's drafts don't leak into the next.
-      .id(kind)
+    case .notifications: Form { NotificationSection(store: store) }.formStyle(.grouped)
+    case .discord: Form { DiscordSection(store: store) }.formStyle(.grouped)
+    case .usage: Form { UsageSection() }.formStyle(.grouped)
     case .diagnostics: DiagnosticsTab(model: model, touch: touch).padding(20)
     }
   }
 }
 
 enum SettingsPane: Hashable {
-  case general, touch, color, layout, notifications, diagnostics
-  case widget(WidgetKind)
-
-  /// The widgets with settings of their own, in the order they are listed.
-  static let widgets: [WidgetKind] = [.clock, .weather, .calendar, .aiUsage, .web, .discord, .launcher, .terminal]
+  case general, touch, color, widgets, notifications, discord, usage, diagnostics
 
   var title: String {
     switch self {
     case .general: return tr("일반", "General")
     case .touch: return tr("터치", "Touch")
     case .color: return tr("색상", "Color")
-    case .layout: return tr("위젯 배치", "Widget layout")
+    case .widgets: return tr("위젯", "Widgets")
     case .notifications: return tr("알림", "Notifications")
+    case .discord: return "Discord"
+    case .usage: return tr("AI 사용량", "AI usage")
     case .diagnostics: return tr("진단", "Diagnostics")
-    case let .widget(kind): return kind.title
     }
   }
 
@@ -122,10 +108,11 @@ enum SettingsPane: Hashable {
     case .general: return "gearshape"
     case .touch: return "hand.point.up.left"
     case .color: return "paintpalette"
-    case .layout: return "rectangle.split.3x1"
+    case .widgets: return "rectangle.split.3x1"
     case .notifications: return "bell"
+    case .discord: return "headphones"
+    case .usage: return "sparkle"
     case .diagnostics: return "stethoscope"
-    case let .widget(kind): return kind.symbol
     }
   }
 }
@@ -439,17 +426,11 @@ private struct ColorTab: View {
 
 // MARK: - Dashboard
 
-private struct TerminalSection: View {
+struct TerminalSection: View {
   @ObservedObject var store: SettingsStore
 
   var body: some View {
     Section(tr("터미널", "Terminal")) {
-      Text(tr("배치 편집기에서 터미널 위젯을 하나 추가할 수 있어요. 높이는 전체 높이로 고정되며, 너비는 여기서 조절해요.", "Add one terminal widget in the layout editor. Its height fills the dashboard; adjust its width here."))
-        .font(.caption).foregroundStyle(.secondary)
-      LabeledContent(tr("너비", "Width")) {
-        Slider(value: $store.settings.terminalWidth, in: 600 ... 1900, step: 20).frame(width: 260)
-        Text("\(Int(store.settings.terminalWidth)) pt").monospacedDigit().frame(width: 64)
-      }
       LabeledContent(tr("글자 크기", "Font size")) {
         Stepper(value: $store.settings.terminalFontSize, in: 10 ... 22, step: 1) {
           Text("\(Int(store.settings.terminalFontSize)) pt").monospacedDigit()
@@ -488,17 +469,18 @@ private struct NotificationSection: View {
   }
 }
 
-private struct LauncherSection: View {
-  @ObservedObject var store: SettingsStore
+struct LauncherSection: View {
+  /// One launcher widget's apps.
+  @Binding var items: [LauncherItem]
 
   var body: some View {
     Section(tr("런처", "Launcher")) {
-      ForEach(store.settings.launcherItems) { item in
+      ForEach(items) { item in
         HStack {
           Text(item.title)
           Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
           Spacer()
-          Button { store.settings.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+          Button { items.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
         }
       }
       Button(tr("앱 추가…", "Add app…")) { addApp() }
@@ -516,7 +498,7 @@ private struct LauncherSection: View {
       let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
         ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
         ?? url.deletingPathExtension().lastPathComponent
-      store.settings.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
+      items.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
     }
   }
 }
@@ -545,19 +527,19 @@ extension WidgetKind {
     case .calendar: return tr("캘린더", "Calendar")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")
-    case .spacer: return tr("빈 공간", "Empty space")
+    case .spacer: return ""
     }
   }
 }
 
 // MARK: - Web page widget
 
-private struct WebPageSection: View {
+struct WebPageSection: View {
   @ObservedObject var store: SettingsStore
   @State private var draft = ""
 
   var body: some View {
-    Section(tr("웹페이지 위젯", "Web page widget")) {
+    Section(tr("웹페이지", "Web page")) {
       HStack {
         TextField(tr("주소", "Address"), text: $draft, prompt: Text("https://…"))
           .onSubmit(apply)
@@ -596,7 +578,7 @@ private struct WebPageSection: View {
 
 /// Basic mode needs nothing. Linking the user's own Discord application (RPC is only open to an
 /// app's own testers) adds the channel, members, speaking and Discord's mute controls.
-private struct DiscordSection: View {
+struct DiscordSection: View {
   @ObservedObject var store: SettingsStore
   @ObservedObject private var discord = DiscordController.shared
   @State private var clientID = ""
@@ -746,7 +728,7 @@ private struct DiagnosticsTab: View {
 
 // MARK: - Usage connections
 
-private struct UsageSection: View {
+struct UsageSection: View {
   @State private var claudeConnected = ClaudeStatusLine.isConnected
   @State private var message: String?
 
