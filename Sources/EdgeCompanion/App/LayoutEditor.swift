@@ -185,7 +185,8 @@ struct LayoutEditor: View {
   }
 
   private func add(_ kind: WidgetKind) {
-    let slot = WidgetSlot(kind: kind, size: kind == .terminal ? .tall : .small)
+    // The Spotify player reads best side by side, so it starts 2×1.
+    let slot = WidgetSlot(kind: kind, size: kind == .terminal ? .tall : kind == .spotify ? .wide : .small)
     updatePage { $0.slots.append(slot) }
     selected = slot.id
   }
@@ -263,6 +264,7 @@ extension WidgetKind {
     case .sleep: return "moon.fill"
     case .weather: return "cloud.sun.fill"
     case .discord: return "headphones"
+    case .spotify: return "music.note"
     case .homeTemperature: return "thermometer.medium"
     case .calendar: return "calendar"
     case .web: return "globe"

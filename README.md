@@ -37,6 +37,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   from the accounts in the Mac's Calendar app (iCloud, Google, Exchange and others). Tap a day for
   its events, tap an event to open Calendar. Calendars can be left out in Settings → Dashboard →
   Calendar widget.
+- A Spotify widget: artwork (tap to open Spotify), track, progress (tap to seek), playback
+  buttons and volume (a slider you can drag or tap; − / + on a compact 1×1), read from the
+  Spotify desktop app. It never launches Spotify on its own.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
@@ -103,6 +106,7 @@ Permissions requested on first launch:
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
 | Calendars | The calendar widget's events. Asked when you tap Allow on the widget or in Settings; without it the month still shows |
+| Automation (Spotify) | Artwork, position, playback buttons and volume for the Spotify widget. Asked the first time the widget sees Spotify running; without it the track still shows after the next change |
 
 ## Usage
 
@@ -174,6 +178,10 @@ MonitorControl.
   Automation permission.
 - Calendar events are read through Apple's EventKit, only while the calendar widget is on screen.
   They stay on this Mac and are never changed.
+- Spotify is read the same way, through the desktop app's notifications and AppleScript, only
+  while it is running. Volume uses Spotify's sound volume (0–100) and never launches the app.
+  Covers load from Spotify's image CDN; without Automation the cover is looked up on Spotify's
+  public oEmbed page for the track. The Spotify Web API isn't used.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

@@ -154,6 +154,7 @@ struct WidgetHost: View {
     case .sleep: SleepWidget()
     case .weather: WeatherWidget()
     case .discord: DiscordWidget(id: slot.id)
+    case .spotify: SpotifyWidget()
     case .homeTemperature: HomeTemperatureWidget()
     case .calendar: CalendarWidget(id: slot.id, size: slot.size)
     case .web: WebWidget()

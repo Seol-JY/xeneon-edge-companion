@@ -21,6 +21,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case weather
   /// Discord voice: on a call or not, and with a linked app, who is in it.
   case discord
+  /// Spotify's current track with artwork and playback controls.
+  case spotify
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
   /// Upcoming events and a month from the Mac's Calendar accounts.
