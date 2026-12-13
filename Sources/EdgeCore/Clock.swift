@@ -39,7 +39,8 @@ public struct ClockOptions: Codable, Equatable, Sendable {
   public var hours: ClockHours = .twentyFour
   public var showSeconds = true
   public var showDate = true
-  public var details: Set<ClockDetail> = [.week, .dayOfYear, .timeZone, .weather, .sun]
+  /// Off until picked in Settings, so the clock opens as the plain time and date.
+  public var details: Set<ClockDetail> = []
   /// Time zone identifiers of the world clocks, in order.
   public var zones: [String] = []
 
