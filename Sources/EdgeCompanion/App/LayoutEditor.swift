@@ -124,6 +124,11 @@ struct LayoutEditor: View {
         Text(album?.title ?? item?.originalName ?? tr("파일 없음", "No file")).lineLimit(1).truncationMode(.middle)
         Button(tr("파일 선택…", "Choose file…")) { MediaLibrary.choose(for: slot.id) }.fixedSize()
         Button(tr("사진 앨범…", "Photos album…")) { albumSlot = slot }.fixedSize()
+        if album != nil, let item {
+          Button(tr("파일로 돌아가기", "Back to file")) { MediaLibrary.showFile(for: slot.id) }
+            .fixedSize()
+            .help(item.originalName)
+        }
         if item != nil || album != nil {
           Picker(tr("맞춤", "Fit"), selection: Binding(
             get: { store.settings.photoAlbums[key]?.fill ?? store.settings.mediaItems[key]?.fill ?? true },

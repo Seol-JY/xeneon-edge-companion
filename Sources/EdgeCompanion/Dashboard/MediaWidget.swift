@@ -29,7 +29,8 @@ enum MediaLibrary {
     return .image
   }
 
-  /// Shows a Photos album or folder in the widget in `slotID`, in place of any file it had.
+  /// Shows a Photos album or folder in the widget in `slotID`. A file it had is kept, so
+  /// `showFile(for:)` can bring it back.
   @MainActor static func assign(albumID: String, title: String, to slotID: UUID) {
     let store = SettingsStore.shared
     let key = slotID.uuidString
@@ -38,7 +39,11 @@ enum MediaLibrary {
     album.collectionID = albumID
     album.title = title
     store.settings.photoAlbums[key] = album
-    store.settings.mediaItems[key] = nil
+  }
+
+  /// Goes back from the album to the file the widget had before it.
+  @MainActor static func showFile(for slotID: UUID) {
+    SettingsStore.shared.settings.photoAlbums[slotID.uuidString] = nil
     prune()
   }
 

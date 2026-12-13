@@ -96,12 +96,9 @@ import SwiftUI
     isLoading = true
     generation += 1
     let current = generation
+    // Access is only asked for from Settings ("Photos album…"), never by a widget on the Edge.
     guard PhotosLibrary.isAuthorized else {
-      PhotosLibrary.requestAccess { [weak self] granted in
-        guard let self, self.generation == current else { return }
-        self.isLoading = false
-        if granted { self.advance() } else { self.fail(.noAccess) }
-      }
+      fail(.noAccess)
       return
     }
     if let photos, photos.count > 0, Date().timeIntervalSince(fetchedAt) < Self.refetchInterval {
@@ -267,7 +264,7 @@ struct PhotoSlideshowView: View {
   private var message: String {
     switch slideshow.status {
     case .loading: return tr("\(album.title) 불러오는 중…", "Loading \(album.title)…")
-    case .noAccess: return tr("시스템 설정 > 개인정보 보호 및 보안 > 사진에서 EdgeCompanion을 허용해 주세요", "Allow EdgeCompanion in System Settings > Privacy & Security > Photos")
+    case .noAccess: return tr("사진 보관함을 볼 수 없어요. 위젯 배치에서 \"사진 앨범…\"을 눌러 허용해 주세요", "No access to Photos. Click \"Photos album…\" in Widget layout to allow it")
     case .missing: return tr("\(album.title) 앨범을 찾을 수 없어요. 위젯 배치에서 다시 골라 주세요", "\(album.title) is no longer in Photos. Pick another album in Widget layout")
     case .empty: return tr("\(album.title)에 사진이 없어요", "No photos in \(album.title)")
     case .unavailable: return tr("사진을 불러오지 못했어요. 잠시 후 다시 시도할게요", "Couldn't load the photos; trying again shortly")

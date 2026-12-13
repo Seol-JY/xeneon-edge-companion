@@ -130,7 +130,8 @@ display mode, applies color presets and opens Settings.
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
   "Photos album…" picks an album, a folder (all the albums in it) or a shared album instead, with
-  how often the photo changes and shuffle. It shows still photos only, and picks up changes to the
+  how often the photo changes and shuffle. The file the widget had is kept, and "Back to file"
+  shows it again. It shows still photos only, and picks up changes to the
   album after about five minutes, when the photo next changes. macOS gives apps only the system photo library: to use another
   `.photoslibrary`, open it in Photos and choose Settings → General → Use as System Photo Library.
   For iCloud photos, turn on iCloud Photos (and Shared Albums) in Photos → Settings → iCloud.
