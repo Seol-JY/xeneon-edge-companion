@@ -29,8 +29,21 @@ enum MediaLibrary {
     return .image
   }
 
+  /// Shows a Photos album or folder in the widget in `slotID`, in place of any file it had.
+  @MainActor static func assign(albumID: String, title: String, to slotID: UUID) {
+    let store = SettingsStore.shared
+    let key = slotID.uuidString
+    var album = store.settings.photoAlbums[key]
+      ?? PhotoAlbumItem(collectionID: albumID, title: title, fill: store.settings.mediaItems[key]?.fill ?? true)
+    album.collectionID = albumID
+    album.title = title
+    store.settings.photoAlbums[key] = album
+    store.settings.mediaItems[key] = nil
+    prune()
+  }
+
   /// Asks for a file on the main display and assigns it to the widget in `slotID`.
-  static func choose(for slotID: UUID) {
+  @MainActor static func choose(for slotID: UUID) {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = [.image, .movie]
     panel.allowsMultipleSelection = false
@@ -42,10 +55,12 @@ enum MediaLibrary {
       let name = "\(slotID.uuidString)-\(UUID().uuidString.prefix(8)).\(source.pathExtension.lowercased())"
       try FileManager.default.copyItem(at: source, to: folder.appendingPathComponent(name))
       let store = SettingsStore.shared
-      var item = store.settings.mediaItems[slotID.uuidString] ?? MediaItem(file: name, originalName: source.lastPathComponent)
+      var item = store.settings.mediaItems[slotID.uuidString]
+        ?? MediaItem(file: name, originalName: source.lastPathComponent, fill: store.settings.photoAlbums[slotID.uuidString]?.fill ?? true)
       item.file = name
       item.originalName = source.lastPathComponent
       store.settings.mediaItems[slotID.uuidString] = item
+      store.settings.photoAlbums[slotID.uuidString] = nil
       prune()
     } catch {
       Log.error(.dashboard, "media copy failed: \(error.localizedDescription)")
@@ -53,11 +68,14 @@ enum MediaLibrary {
   }
 
   /// Drops settings for removed widgets and deletes files nothing uses any more.
-  static func prune() {
+  @MainActor static func prune() {
     let store = SettingsStore.shared
     let live = Set(store.settings.pages.flatMap(\.slots).filter { $0.kind == .media }.map(\.id.uuidString))
     let items = store.settings.mediaItems.filter { live.contains($0.key) }
     if items != store.settings.mediaItems { store.settings.mediaItems = items }
+    let albums = store.settings.photoAlbums.filter { live.contains($0.key) }
+    if albums != store.settings.photoAlbums { store.settings.photoAlbums = albums }
+    PhotoSlideshow.prune(keeping: Set(albums.keys))
     let used = Set(items.values.map(\.file))
     let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
     for file in files where !used.contains(file) {
@@ -66,14 +84,16 @@ enum MediaLibrary {
   }
 }
 
-/// A photo, GIF or video filling the card, repeating forever.
+/// A photo, GIF or video filling the card, repeating forever, or a slideshow of a Photos album.
 struct MediaWidget: View {
   let slotID: UUID
   @ObservedObject private var store = SettingsStore.shared
 
   var body: some View {
     let item = store.settings.mediaItems[slotID.uuidString]
-    if let item, FileManager.default.fileExists(atPath: MediaLibrary.url(for: item).path) {
+    if let album = store.settings.photoAlbums[slotID.uuidString] {
+      PhotoSlideshowView(album: album, slideshow: .of(slotID))
+    } else if let item, FileManager.default.fileExists(atPath: MediaLibrary.url(for: item).path) {
       MediaPlayerView(url: MediaLibrary.url(for: item), fill: item.fill)
         .background(Theme.card)
         .overlay(
@@ -84,7 +104,7 @@ struct MediaWidget: View {
       WidgetCard {
         VStack(alignment: .leading, spacing: 10) {
           Image(systemName: "photo.on.rectangle.angled").font(.system(size: 28, weight: .semibold)).foregroundStyle(Theme.textSecondary)
-          Text(tr("설정 > 대시보드 > 위젯 배치에서 이 위젯을 눌러 파일을 골라 주세요", "Pick a file: Settings > Dashboard > Widget layout, then click this widget"))
+          Text(tr("설정 > 대시보드 > 위젯 배치에서 이 위젯을 눌러 파일이나 사진 앨범을 골라 주세요", "Pick a file or Photos album: Settings > Dashboard > Widget layout, then click this widget"))
             .font(Theme.text(15, weight: .medium))
             .foregroundStyle(Theme.textSecondary)
         }

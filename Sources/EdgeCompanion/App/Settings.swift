@@ -31,7 +31,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case terminal
   /// A web page (address in `AppSettings.webURL`).
   case web
-  /// A photo, GIF or video on loop (file in `AppSettings.mediaItems`); any number may be placed.
+  /// A photo, GIF or video on loop (file in `AppSettings.mediaItems`), or a Photos album as a
+  /// slideshow (`AppSettings.photoAlbums`); any number may be placed.
   case media
   /// An empty cell for spacing; any number of them may be placed.
   case spacer
@@ -135,6 +136,21 @@ struct MediaItem: Codable, Equatable {
   var fill = true
 }
 
+/// The Photos album or folder shown by one media widget.
+struct PhotoAlbumItem: Codable, Equatable {
+  /// PhotoKit's local identifier of the album or folder.
+  var collectionID: String
+  /// Its name when picked, for display.
+  var title: String
+  /// Seconds each photo stays on screen.
+  var interval = 15.0
+  var shuffle = false
+  /// Fill the card (cropping) rather than fit inside it.
+  var fill = true
+
+  static let intervals: [Double] = [5, 10, 15, 30, 60, 300, 900, 3600]
+}
+
 struct AppSettings: Codable, Equatable {
   var language: AppLanguage = .system
 
@@ -187,6 +203,8 @@ struct AppSettings: Codable, Equatable {
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
   var mediaItems: [String: MediaItem] = [:]
+  /// Media widgets showing a Photos album instead of a file, by slot id (uuidString).
+  var photoAlbums: [String: PhotoAlbumItem] = [:]
 
   var profiles: [String: EdgeProfile] = [:]
 
@@ -241,6 +259,7 @@ struct AppSettings: Codable, Equatable {
     hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
+    photoAlbums = v(.photoAlbums, photoAlbums)
     profiles = v(.profiles, profiles)
   }
 }
