@@ -30,32 +30,30 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   without seconds and the date. It can add up to four world clocks, the week number, day of the
   year, time zone, current weather, sunrise and sunset, and the moon phase, as many as fit its
   size. The analog style has eight dials: classic, minimal, railway, Roman, pilot, diver, sunburst
-  and rings. Set in Settings → Dashboard → Clock widget.
+  and rings. Click the clock in Settings → Widgets to choose.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A calendar widget: what's coming up in the next two weeks and a month with each day's events,
   from the accounts in the Mac's Calendar app (iCloud, Google, Exchange and others). Tap a day for
-  its events, tap an event to open Calendar. Calendars can be left out in Settings → Dashboard →
-  Calendar widget.
-- A Spotify widget: artwork (tap to open Spotify), track, progress (tap to seek), playback
-  buttons and volume (a slider you can drag or tap; − / + on a compact 1×1), read from the
-  Spotify desktop app. It never launches Spotify on its own.
+  its events, tap an event to open Calendar. Click the calendar in Settings → Widgets to leave
+  calendars out.
+- A Spotify widget: artwork, track, progress, playback buttons and volume from the Spotify desktop
+  app.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
-  folder from Apple Photos, iCloud photos and shared albums included, as a slideshow; tap for the
-  next photo.
+  folder from Apple Photos as a slideshow.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
-- A weather widget: current weather, the next hours and the coming days for a place you pick in
-  Settings → Dashboard → Weather, in °C or °F. No account or API key is needed.
+- A weather widget: current weather with hourly and daily forecasts for a place you pick, from
+  Open-Meteo (no key) or KMA's short-term forecast (Korea, needs a data.go.kr service key).
 - A Discord widget: shows when you're on a call with no setup.
   Linked to your own Discord application, it also shows the channel, who is in it and speaking,
   and controls Discord's mute, deafen and leave.
 - Mac notifications on the Edge (optional): when a notification banner appears, the dashboard
   blurs and shows it large for about two seconds.
-- Widgets in 1×1, 2×1, 1×2 and 2×2 sizes, several dashboard pages, widgets with their own pages,
-  and a layout editor in Settings.
+- Dashboard pages are 7 columns by 2 rows. A widget can be any size from 1×1 to 7×2, sit on any
+  cell, and be placed more than once. There can be several pages, and widgets have pages of their own.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -108,8 +106,9 @@ Permissions requested on first launch:
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
 | Calendars | The calendar widget's events. Asked when you tap Allow on the widget or in Settings; without it the month still shows |
-| Automation (Spotify) | Artwork, position, playback buttons and volume for the Spotify widget. Asked the first time the widget sees Spotify running; without it the track still shows after the next change |
-| Photos | Media widgets showing a Photos album. Asked the first time you click "Photos album…" |
+| Automation (Spotify) | The Spotify widget. Asked the first time it sees Spotify running |
+| Location | When you click "Use current location" in the weather settings |
+| Photos | Photos album slideshows. Asked the first time you click "Photos album…" |
 
 ## Usage
 
@@ -119,29 +118,27 @@ display mode, applies color presets and opens Settings.
 - Moving a finger scrolls. Holding briefly and then moving drags. Holding still right-clicks.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
-- Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
-  size, move it to another page or remove it. "Empty space" tiles can be used for gaps.
+- Settings → Widgets arranges the dashboard. Drag a widget to move it and click a free cell to add
+  one there. Click a widget for its size, page, removal and its own settings below. Clocks,
+  weather widgets and launchers are each set up on their own.
+- Hold a widget on the dashboard for two seconds to open its settings on the main display.
 - Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
   it is on.
-- Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
+- Web page widget: click it in Settings → Widgets to set the address and zoom. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; the widget
   shares its cookies. Links that leave the page show a home button on the widget.
-- Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
+- Photo and video widgets: click one in Settings → Widgets, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
-  "Photos album…" picks an album, a folder (all the albums in it) or a shared album instead, with
-  how often the photo changes and shuffle. The file the widget had is kept, and "Back to file"
-  shows it again. It shows still photos only, and picks up changes to the
-  album after about five minutes, when the photo next changes. macOS gives apps only the system photo library: to use another
-  `.photoslibrary`, open it in Photos and choose Settings → General → Use as System Photo Library.
-  For iCloud photos, turn on iCloud Photos (and Shared Albums) in Photos → Settings → iCloud.
-- Discord widget: works as is. To see members, open Settings → Dashboard → Discord → How to link.
+  "Photos album…" picks an album or folder instead, with how often the photo changes and shuffle.
+  The file the widget had is kept; "Back to file" shows it again.
+- Discord widget: works as is. To see members, open Settings → Discord → How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
-- Terminal widget: add one from the layout editor and move it between pages like other widgets. Its height fills both rows; adjust its width and font in Settings → Dashboard → Terminal. The session stays alive when switching pages.
-- Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
+- Terminal widget: there can be one, sized like any other widget from 2×1 to 7×2. Click it in Settings → Widgets for the font size. The session stays alive when switching pages.
+- Notifications on the Edge: turn on Settings → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
   all apply as they do on the Mac.
 - If tmux is installed, the terminal runs in its own tmux server and keeps running when the app
@@ -153,7 +150,7 @@ The usage widget shows the 5-hour and weekly limits of both tools. It does not r
 tokens.
 
 - Claude Code 2.1.80 and later pass rate-limit data to the configured status line command.
-  Settings → Dashboard → Usage limits → Connect registers EdgeCompanion as that command. It backs
+  Settings → AI usage → Connect registers EdgeCompanion as that command. It backs
   up `~/.claude/settings.json` first and won't replace an existing status line. Only the
   percentages and reset times are stored. Claude Code's status line then shows `5h 12% · 7d 30%`.
 - For Codex, the app asks the Codex CLI's `app-server` (`account/rateLimits/read`); the CLI makes
@@ -181,18 +178,16 @@ MonitorControl.
   microphone is checked.
 - Notification banners are read with the Accessibility permission, only as they appear on screen.
   Their contents stay on this Mac.
-- The weather widget uses [Open-Meteo](https://open-meteo.com/) (data under CC BY 4.0). Searching
-  for a place sends what you typed. While the widget, or a clock showing the weather, is on
-  screen, the chosen place's coordinates are sent every 15 minutes. The Mac's own location is
-  never read.
+- The weather widget sends the chosen place's coordinates to [Open-Meteo](https://open-meteo.com/)
+  (CC BY 4.0) or KMA (data.go.kr). Place search uses Apple Maps, and the Mac's location is read
+  only when you click "Use current location".
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
 - Calendar events are read through Apple's EventKit, only while the calendar widget is on screen.
   They stay on this Mac and are never changed.
-- Spotify is read the same way, through the desktop app's notifications and AppleScript, only
-  while it is running. Volume uses Spotify's sound volume (0–100) and never launches the app.
-  Covers load from Spotify's image CDN; without Automation the cover is looked up on Spotify's
-  public oEmbed page for the track. The Spotify Web API isn't used.
+- Spotify is read from the desktop app, and covers load from Spotify's servers. It never launches
+  Spotify.
+- Photos albums are only read; the library is never changed.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
