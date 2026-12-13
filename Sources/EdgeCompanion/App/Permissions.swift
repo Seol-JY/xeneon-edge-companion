@@ -32,6 +32,10 @@ enum Permissions {
     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
   }
 
+  static func openLocationSettings() {
+    open("x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
+  }
+
   static func openCalendarSettings() {
     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
   }

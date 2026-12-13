@@ -195,6 +195,8 @@ struct AppSettings: Codable, Equatable {
   /// Place shown by the weather widget, picked from a search in Settings.
   var weatherPlace: WeatherPlace?
   var weatherUnit: WeatherUnit = .system
+  /// Weather model the forecast comes from.
+  var weatherSource: WeatherSource = .auto
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
   /// Calendars the calendar widget leaves out, by EventKit identifier.
@@ -255,6 +257,7 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
     weatherPlace = v(.weatherPlace, weatherPlace)
     weatherUnit = v(.weatherUnit, weatherUnit)
+    weatherSource = v(.weatherSource, weatherSource)
     discordClientID = v(.discordClientID, discordClientID)
     hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)

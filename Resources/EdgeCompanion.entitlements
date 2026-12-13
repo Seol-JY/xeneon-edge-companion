@@ -6,6 +6,8 @@
   <key>com.apple.security.automation.apple-events</key><true/>
   <!-- Likewise for Calendar events; used only by the calendar widget. -->
   <key>com.apple.security.personal-information.calendars</key><true/>
+  <!-- Likewise for the Mac's location; read only for "Use current location" in the weather settings. -->
+  <key>com.apple.security.personal-information.location</key><true/>
   <!-- Likewise for the photo library; used only by media widgets showing a Photos album. -->
   <key>com.apple.security.personal-information.photos-library</key><true/>
 </dict>

@@ -38,26 +38,16 @@ import Testing
 
   @Test func rejectsErrorReplies() {
     #expect(throws: (any Error).self) { try OpenMeteo.forecast(from: Data(#"{"error":true,"reason":"Daily API request limit exceeded"}"#.utf8)) }
-    #expect(throws: (any Error).self) { try OpenMeteo.places(from: Data("<html>".utf8)) }
-  }
-
-  @Test func parsesPlaces() throws {
-    let json = #"{"results":[{"name":"Berlin","latitude":52.5,"longitude":13.4,"admin1":"State of Berlin","country":"Germany"},{"name":"Singapore","latitude":1.3,"longitude":103.9,"country":"Singapore"}]}"#
-    #expect(try OpenMeteo.places(from: Data(json.utf8)) == [
-      WeatherPlace(name: "Berlin", region: "State of Berlin, Germany", latitude: 52.5, longitude: 13.4),
-      WeatherPlace(name: "Singapore", region: "", latitude: 1.3, longitude: 103.9),
-    ])
-    #expect(try OpenMeteo.places(from: Data(#"{"generationtime_ms":0.2}"#.utf8)).isEmpty)
+    #expect(throws: (any Error).self) { try OpenMeteo.forecast(from: Data("<html>".utf8)) }
   }
 
   @Test func buildsRequests() throws {
-    #expect(OpenMeteo.searchURL(name: "  ", language: "en") == nil)
-    let search = try #require(OpenMeteo.searchURL(name: " São Paulo ", language: "ko"))
-    #expect(search.absoluteString.contains("name=S%C3%A3o%20Paulo"))
-    #expect(search.absoluteString.contains("language=ko"))
     let url = try #require(OpenMeteo.forecastURL(for: WeatherPlace(name: "", region: "", latitude: -33.87, longitude: 151.2)))
     #expect(url.host == "api.open-meteo.com")
     #expect(url.absoluteString.contains("latitude=-33.87&longitude=151.2"))
+    #expect(!url.absoluteString.contains("models="))
+    let model = try #require(OpenMeteo.forecastURL(for: WeatherPlace(name: "", region: "", latitude: 37.57, longitude: 126.98), source: .ecmwf))
+    #expect(model.absoluteString.contains("models=ecmwf_ifs025"))
   }
 
   @Test func mapsEveryWMOCode() {

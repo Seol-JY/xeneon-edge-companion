@@ -14,9 +14,7 @@ struct WeatherWidget: View {
           WeatherContent(place: place, forecast: forecast, fahrenheit: store.settings.weatherUnit.isFahrenheit,
                          outdated: model.failed && model.isStale, now: Date())
         } else {
-          WeatherMessage(text: model.failed
-            ? tr("날씨를 불러오지 못했어요. 곧 다시 시도해요.", "Couldn't load the weather. Trying again soon.")
-            : tr("날씨를 불러오는 중", "Loading the weather"))
+          WeatherMessage(text: Self.message(model.problem))
         }
       } else {
         WeatherMessage(text: tr("설정 → 대시보드 → 날씨에서 지역을 골라 주세요", "Choose a place in Settings → Dashboard → Weather"))
@@ -24,6 +22,16 @@ struct WeatherWidget: View {
     }
     .onAppear { model.retain() }
     .onDisappear { model.release() }
+  }
+
+  private static func message(_ problem: WeatherModel.Problem?) -> String {
+    switch problem {
+    case nil: return tr("날씨를 불러오는 중", "Loading the weather")
+    case .network: return tr("날씨를 불러오지 못했어요. 곧 다시 시도해요.", "Couldn't load the weather. Trying again soon.")
+    case .missingKey: return tr("설정 → 대시보드 → 날씨에 기상청 인증키를 넣어 주세요", "Enter the KMA service key in Settings → Dashboard → Weather")
+    case .refusedKey: return tr("기상청이 인증키를 받지 않았어요. 키와 활용신청 상태를 확인해 주세요", "KMA refused the service key. Check the key and that the service is approved")
+    case .outsideKorea: return tr("기상청 예보는 한국 지역만 볼 수 있어요. 설정에서 예보 출처를 바꿔 주세요", "KMA covers Korea only. Pick another forecast source in Settings")
+    }
   }
 }
 

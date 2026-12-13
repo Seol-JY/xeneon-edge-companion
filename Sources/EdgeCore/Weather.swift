@@ -113,17 +113,48 @@ public struct WeatherForecast: Equatable, Sendable {
   }
 }
 
+/// Where a forecast is taken from: one of the models Open-Meteo serves (only those covering the
+/// whole globe for the widget's seven days), or KMA's own short-term forecast for Korea.
+public enum WeatherSource: String, Codable, CaseIterable, Sendable {
+  /// Open-Meteo's own pick of the best models for the place.
+  case auto
+  /// ECMWF IFS (Europe).
+  case ecmwf
+  /// NOAA GFS (United States).
+  case gfs
+  /// JMA (Japan). Gives no chance of rain.
+  case jma
+  /// DWD ICON (Germany).
+  case icon
+  /// GEM (Canada).
+  case gem
+  /// The Korea Meteorological Administration's short-term forecast, straight from data.go.kr with
+  /// the user's service key: Korea only, about three days.
+  case kma
+
+  /// Open-Meteo's `models` value; nil leaves the choice to Open-Meteo.
+  var parameter: String? {
+    switch self {
+    case .auto, .kma: return nil
+    case .ecmwf: return "ecmwf_ifs025"
+    case .gfs: return "gfs_seamless"
+    case .jma: return "jma_seamless"
+    case .icon: return "icon_seamless"
+    case .gem: return "gem_seamless"
+    }
+  }
+}
+
 /// Requests to and replies from Open-Meteo (no account or key).
 public enum OpenMeteo {
-  public static func searchURL(name: String, language: String) -> URL? {
-    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !name.isEmpty else { return nil }
-    return url("https://geocoding-api.open-meteo.com/v1/search",
-               ["name": name, "count": "6", "language": language, "format": "json"])
+  public static func forecastURL(for place: WeatherPlace, source: WeatherSource = .auto) -> URL? {
+    var query = forecastQuery(for: place)
+    query["models"] = source.parameter
+    return url("https://api.open-meteo.com/v1/forecast", query)
   }
 
-  public static func forecastURL(for place: WeatherPlace) -> URL? {
-    url("https://api.open-meteo.com/v1/forecast", [
+  private static func forecastQuery(for place: WeatherPlace) -> [String: String] {
+    [
       "latitude": String(place.latitude),
       "longitude": String(place.longitude),
       "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
@@ -133,31 +164,13 @@ public enum OpenMeteo {
       "forecast_days": "7",
       "timeformat": "unixtime",
       "timezone": "auto",
-    ])
+    ]
   }
 
   private static func url(_ base: String, _ query: [String: String]) -> URL? {
     var components = URLComponents(string: base)
     components?.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
     return components?.url
-  }
-
-  public static func places(from data: Data) throws -> [WeatherPlace] {
-    struct Reply: Decodable {
-      struct Place: Decodable {
-        let name: String
-        let latitude: Double
-        let longitude: Double
-        let admin1: String?
-        let country: String?
-      }
-      /// Missing, rather than empty, when nothing matches.
-      let results: [Place]?
-    }
-    return try JSONDecoder().decode(Reply.self, from: data).results?.map { place in
-      let region = [place.admin1, place.country].compactMap { $0 }.filter { !$0.isEmpty && $0 != place.name }
-      return WeatherPlace(name: place.name, region: region.joined(separator: ", "), latitude: place.latitude, longitude: place.longitude)
-    } ?? []
   }
 
   /// Hours and days without a temperature are dropped; other missing values stay nil.
