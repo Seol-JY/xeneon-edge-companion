@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Spotify's current track: artwork (tap to open Spotify), title, artist, a progress bar you can
 /// tap to seek, previous / play-pause / next, and volume (a slider you can drag or tap; − / + on a
-/// compact 1×1). Side by side in a wide card, stacked in a tall or large one, compact in a 1×1.
+/// compact 1×1). Side by side in a card clearly wider than tall, stacked in a tall one, compact in a 1×1.
 /// Shows an idle card while Spotify is closed or has nothing loaded.
 struct SpotifyWidget: View {
   @ObservedObject private var spotify = SpotifyController.shared
@@ -18,7 +18,8 @@ struct SpotifyWidget: View {
       }
       .animation(.easeInOut(duration: 0.3), value: spotify.hasTrack)
     }
-    .onAppear { spotify.start() }
+    .onAppear { spotify.show() }
+    .onDisappear { spotify.hide() }
   }
 }
 

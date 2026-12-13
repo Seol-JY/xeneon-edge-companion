@@ -67,6 +67,9 @@ final class SpotifyController: ObservableObject {
   /// Last non-zero volume, used to unmute (Spotify has no mute property).
   private var volumeBeforeMute: Int?
   private var resync: Timer?
+  /// Spotify widgets on the page being shown; the position resync runs only for them.
+  private var viewers = 0
+  private var suspension: NSObjectProtocol?
   /// Artwork URLs by track key, from AppleScript or Spotify's oEmbed page.
   private var artURLs: [String: URL] = [:]
   /// Decoded artwork by URL.
@@ -86,8 +89,36 @@ final class SpotifyController: ObservableObject {
     let center = NSWorkspace.shared.notificationCenter
     center.addObserver(self, selector: #selector(appLaunched(_:)), name: NSWorkspace.didLaunchApplicationNotification, object: nil)
     center.addObserver(self, selector: #selector(appTerminated(_:)), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+    suspension = NotificationCenter.default.addObserver(forName: .edgeDashboardSuspensionChanged, object: nil, queue: .main) { [weak self] _ in
+      self?.visibilityChanged()
+    }
     // Spotify only posts on changes, so ask once for what is already playing.
     refresh()
+  }
+
+  /// A Spotify widget came on screen.
+  func show() {
+    start()
+    viewers += 1
+    if viewers == 1 { visibilityChanged() }
+  }
+
+  /// A Spotify widget left the screen.
+  func hide() {
+    viewers = max(0, viewers - 1)
+    if viewers == 0 { updateResync() }
+  }
+
+  /// Only called on the main thread: from the widgets, the main run loop's timer and main-queue notifications.
+  private var isOnScreen: Bool {
+    guard viewers > 0 else { return false }
+    return MainActor.assumeIsolated { !TelemetryHub.shared.isSuspended }
+  }
+
+  /// Back on screen: the position may have moved while nothing was reading it.
+  private func visibilityChanged() {
+    if isOnScreen, resync == nil, state == .playing { refresh() }
+    updateResync()
   }
 
   /// Track changes can post more than once; only the last one in a short window counts.
@@ -453,9 +484,10 @@ final class SpotifyController: ObservableObject {
     updateResync()
   }
 
-  /// Seeking from Spotify itself may post nothing, so re-read the position now and then while playing.
+  /// Seeking from Spotify itself may post nothing, so re-read the position now and then while playing
+  /// and a widget is on screen.
   private func updateResync() {
-    let wanted = state == .playing && !automationDenied
+    let wanted = state == .playing && !automationDenied && isOnScreen
     if wanted, resync == nil {
       resync = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.refresh() }
       resync?.tolerance = 3
