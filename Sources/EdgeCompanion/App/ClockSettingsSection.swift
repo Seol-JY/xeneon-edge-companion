@@ -11,6 +11,9 @@ struct ClockSection: View {
         ForEach(ClockStyle.allCases, id: \.self) { Text($0.title).tag($0) }
       }
       .pickerStyle(.segmented)
+      if store.settings.clock.style == .analog {
+        AnalogStylePicker(selection: $store.settings.clock.analogStyle)
+      }
       Picker(tr("시간 형식", "Hours"), selection: $store.settings.clock.hours) {
         Text(tr("시스템 설정", "System")).tag(ClockHours.system)
         Text(tr("12시간", "12-hour")).tag(ClockHours.twelve)
