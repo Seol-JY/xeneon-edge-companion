@@ -36,7 +36,8 @@ enum WeatherUnit: String, Codable, CaseIterable {
   /// Set when the last request failed; `forecast` still holds the previous reply, if any.
   @Published private(set) var problem: Problem?
   var failed: Bool { problem != nil }
-  private var updated: Date?
+  /// When the forecast shown was received.
+  private(set) var updated: Date?
 
   /// The shown values are old enough to be misleading.
   var isStale: Bool { updated.map { Date().timeIntervalSince($0) > 3600 } ?? false }

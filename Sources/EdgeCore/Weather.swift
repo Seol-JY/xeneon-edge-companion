@@ -113,6 +113,42 @@ public struct WeatherForecast: Equatable, Sendable {
   }
 }
 
+/// The one thing worth saying about the coming hours, for a line under the current weather.
+public enum WeatherOutlook: Equatable, Sendable {
+  /// Dry now; rain, snow or the like starts in this hour.
+  case starts(WeatherCondition, at: Date)
+  /// Wet now; this is the first dry hour.
+  case clears(at: Date)
+  /// Tomorrow's high against today's, in °C, when they differ by two degrees or more.
+  case tomorrow(warmerBy: Double)
+}
+
+extension WeatherCondition {
+  /// Something is falling.
+  public var isWet: Bool {
+    switch self {
+    case .drizzle, .rain, .heavyRain, .sleet, .snow, .thunderstorm: return true
+    case .clear, .partlyCloudy, .cloudy, .fog: return false
+    }
+  }
+}
+
+extension WeatherForecast {
+  public func outlook(from now: Date) -> WeatherOutlook? {
+    let coming = hours(from: now)
+    if current.condition?.isWet == true {
+      // Still wet through every hour known: nothing to add to the current weather.
+      if let dry = coming.dropFirst().first(where: { $0.condition?.isWet == false }) { return .clears(at: dry.date) }
+    } else if let wet = coming.dropFirst().first(where: { $0.condition?.isWet == true }), let condition = wet.condition {
+      return .starts(condition, at: wet.date)
+    }
+    let days = days(from: now)
+    guard days.count > 1 else { return nil }
+    let change = days[1].high - days[0].high
+    return abs(change) >= 2 ? .tomorrow(warmerBy: change) : nil
+  }
+}
+
 /// Where a forecast is taken from: one of the models Open-Meteo serves (only those covering the
 /// whole globe for the widget's seven days), or KMA's own short-term forecast for Korea.
 public enum WeatherSource: String, Codable, CaseIterable, Sendable {

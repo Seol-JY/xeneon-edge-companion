@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 /// reorder, tapped to resize or move between pages, and added or removed.
 struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
+  /// Shows a widget's own settings.
+  var openSettings: ((WidgetKind) -> Void)?
   @State private var pageIndex = 0
   @State private var selected: UUID?
   /// The media widget whose album is being picked.
@@ -206,6 +208,9 @@ struct LayoutEditor: View {
           .help(tr("다른 페이지로", "Move to another page"))
       }
       Spacer()
+      if let openSettings, SettingsPane.widgets.contains(slot.kind) {
+        Button(tr("설정…", "Settings…")) { openSettings(slot.kind) }
+      }
       Button(role: .destructive) { remove(slot.id) } label: { Image(systemName: "trash") }.help(tr("삭제", "Remove"))
     }
   }

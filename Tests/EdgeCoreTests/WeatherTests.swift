@@ -50,6 +50,25 @@ import Testing
     #expect(model.absoluteString.contains("models=ecmwf_ifs025"))
   }
 
+  @Test func saysWhatIsComing() {
+    let start = Date(timeIntervalSince1970: 1_796_241_600)
+    func forecast(now: WeatherCondition, hours: [WeatherCondition], highs: [Double]) -> WeatherForecast {
+      WeatherForecast(
+        timeZone: .gmt,
+        current: .init(temperature: 5, apparent: nil, humidity: nil, wind: nil, condition: now, isDay: true),
+        hours: hours.enumerated().map { .init(date: start.addingTimeInterval(Double($0) * 3600), temperature: 5, condition: $1, precipitation: nil, isDay: true) },
+        days: highs.enumerated().map { .init(date: start.addingTimeInterval(Double($0) * 86400 - 43200), low: 0, high: $1, condition: nil, precipitation: nil) })
+    }
+    let hour = { (n: Double) in start.addingTimeInterval(n * 3600) }
+    #expect(forecast(now: .cloudy, hours: [.cloudy, .cloudy, .rain, .rain], highs: [5, 9]).outlook(from: start) == .starts(.rain, at: hour(2)))
+    #expect(forecast(now: .snow, hours: [.snow, .snow, .cloudy], highs: [5, 9]).outlook(from: start) == .clears(at: hour(2)))
+    // Wet to the end of what is known falls back to the days.
+    #expect(forecast(now: .rain, hours: [.rain, .rain], highs: [5, 9]).outlook(from: start) == .tomorrow(warmerBy: 4))
+    #expect(forecast(now: .clear, hours: [.clear, .clear], highs: [5, 2]).outlook(from: start) == .tomorrow(warmerBy: -3))
+    #expect(forecast(now: .clear, hours: [.clear, .clear], highs: [5, 6]).outlook(from: start) == nil)
+    #expect(forecast(now: .clear, hours: [.clear], highs: [5]).outlook(from: start) == nil)
+  }
+
   @Test func mapsEveryWMOCode() {
     for code in [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99] {
       #expect(WeatherCondition(wmoCode: code) != nil)

@@ -154,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func showSettings() {
     if settingsWindow == nil {
       let view = SettingsView(app: self, store: store, model: model, touch: touch, color: color, kiosk: kiosk)
-      let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 720), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+      let w = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
       w.title = tr("EdgeCompanion 설정", "EdgeCompanion Settings")
       w.contentView = NSHostingView(rootView: view)
       w.isReleasedWhenClosed = false

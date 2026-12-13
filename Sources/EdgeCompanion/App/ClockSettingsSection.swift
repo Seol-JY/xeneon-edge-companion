@@ -7,10 +7,7 @@ struct ClockSection: View {
 
   var body: some View {
     Section(tr("시계 위젯", "Clock widget")) {
-      Picker(tr("모양", "Style"), selection: $store.settings.clock.style) {
-        ForEach(ClockStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-      }
-      .pickerStyle(.segmented)
+      ClockStylePicker(selection: $store.settings.clock.style, analogStyle: store.settings.clock.analogStyle)
       if store.settings.clock.style == .analog {
         AnalogStylePicker(selection: $store.settings.clock.analogStyle)
       }
@@ -26,7 +23,7 @@ struct ClockSection: View {
         Toggle(detail.title, isOn: shows(detail))
       }
       if store.settings.weatherPlace == nil {
-        Text(tr("날씨와 일출·일몰은 아래 날씨에서 지역을 고르면 나와요.", "Weather, sunrise and sunset appear once a place is set under Weather below."))
+        Text(tr("날씨와 일출·일몰은 날씨 설정에서 지역을 고르면 나와요.", "Weather, sunrise and sunset appear once a place is set in the Weather settings."))
           .font(.caption).foregroundStyle(.secondary)
       }
       ForEach(store.settings.clock.zones, id: \.self) { id in
@@ -79,7 +76,7 @@ struct ClockSection: View {
   }
 }
 
-private extension ClockStyle {
+extension ClockStyle {
   var title: String {
     switch self {
     case .digital: return tr("디지털", "Digital")

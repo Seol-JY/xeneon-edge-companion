@@ -83,7 +83,7 @@ struct WeatherSection: View {
   @ViewBuilder private var kmaKey: some View {
     LabeledContent(tr("기상청 인증키", "KMA service key")) {
       if hasKey {
-        Text(tr("저장됨", "Saved")).foregroundStyle(.secondary)
+        StatusLabel(tr("저장됨", "Saved"), .good)
         Button(tr("지우기", "Remove")) { saveKey(nil) }
       } else {
         SecureField("", text: $key, prompt: Text(tr("공공데이터포털 일반 인증키", "data.go.kr service key")))

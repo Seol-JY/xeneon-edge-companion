@@ -20,14 +20,59 @@ private struct AnalogStyleTile: View {
   let isSelected: Bool
   let select: () -> Void
 
+  var body: some View {
+    StyleTile(title: style.title, isSelected: isSelected, select: select) {
+      AnalogDial(style: style, time: StyleTile<EmptyView>.time, showSeconds: true)
+    }
+  }
+}
+
+/// The clock's faces as small previews. A click applies one right away.
+struct ClockStylePicker: View {
+  @Binding var selection: ClockStyle
+  /// The dial the analog preview shows.
+  let analogStyle: AnalogStyle
+
+  var body: some View {
+    HStack(spacing: 12) {
+      ForEach(ClockStyle.allCases, id: \.self) { style in
+        StyleTile(title: style.title, isSelected: style == selection) { selection = style } preview: {
+          ClockContent(options: options(style), now: StyleTile<EmptyView>.date)
+            .environment(\.timeZone, .gmt)
+        }
+      }
+    }
+    .padding(.vertical, 4)
+  }
+
+  /// The bare face: no date and nothing under it.
+  private func options(_ style: ClockStyle) -> ClockOptions {
+    var options = ClockOptions()
+    options.style = style
+    options.analogStyle = analogStyle
+    options.hours = .twentyFour
+    options.showSeconds = false
+    options.showDate = false
+    return options
+  }
+}
+
+/// One preview on the dashboard's card colour, with its name under it and a ring when picked.
+private struct StyleTile<Preview: View>: View {
+  let title: String
+  let isSelected: Bool
+  let select: () -> Void
+  @ViewBuilder let preview: () -> Preview
+
   /// 10:08:36, where no hand covers another.
-  private static let time = ClockTime(Date(timeIntervalSince1970: 36516), timeZone: .gmt)
+  static var date: Date { Date(timeIntervalSince1970: 36516) }
+  static var time: ClockTime { ClockTime(date, timeZone: .gmt) }
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
     Button(action: select) {
       VStack(spacing: 6) {
-        AnalogDial(style: style, time: Self.time, showSeconds: true)
+        preview()
           .padding(8)
           .frame(maxWidth: .infinity)
           .frame(height: 96)
@@ -36,14 +81,14 @@ private struct AnalogStyleTile: View {
           .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
           .padding(3)
           .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2.5))
-        Text(style.title)
+        Text(title)
           .font(.callout.weight(isSelected ? .semibold : .regular))
           .lineLimit(1)
       }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(style.title)
+    .accessibilityLabel(title)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 }
