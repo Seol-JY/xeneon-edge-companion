@@ -19,7 +19,10 @@ struct DashboardSwipe {
 struct DashboardView: View {
   @ObservedObject var store: SettingsStore
   @ObservedObject var terminal: TerminalSession
+  /// The page on show is found by its id, so reordering pages doesn't turn it. Once it is deleted,
+  /// whichever page took its place shows.
   @State private var page = 0
+  @State private var pageID: UUID?
   @State private var forward = true
   /// The page dots appear only briefly after a page change, so they never sit over content.
   @State private var showDots = false
@@ -27,8 +30,9 @@ struct DashboardView: View {
 
   var body: some View {
     let s = store.settings
+    let current = index(in: s.pages)
     GeometryReader { geo in
-      pages(s, width: geo.size.width)
+      pages(s, current: current, width: geo.size.width)
     }
     .overlay { NotificationOverlay() }
     .background(Theme.background)
@@ -39,15 +43,22 @@ struct DashboardView: View {
       guard let swipe = note.object as? DashboardSwipe else { return }
       // A widget with its own pages takes the swipe; otherwise turn the dashboard page.
       if !TilePager.shared.handleSwipe(step: swipe.step, at: swipe.start) {
-        go(to: page + swipe.step, count: s.pages.count)
+        go(to: current + swipe.step, in: s.pages)
       }
+    }
+    .onChange(of: s.pages.map(\.id), initial: true) { _, _ in
+      page = current
+      pageID = s.pages.indices.contains(current) ? s.pages[current].id : nil
     }
   }
 
+  private func index(in pages: [DashboardPage]) -> Int {
+    pages.firstIndex { $0.id == pageID } ?? min(page, max(pages.count - 1, 0))
+  }
+
   @ViewBuilder
-  private func pages(_ s: AppSettings, width: CGFloat) -> some View {
+  private func pages(_ s: AppSettings, current: Int, width: CGFloat) -> some View {
     let count = s.pages.count
-    let current = min(page, max(count - 1, 0))
     ZStack {
       if count > 0 {
         PageGrid(page: s.pages[current], terminalWidth: s.terminalWidth)
@@ -64,7 +75,7 @@ struct DashboardView: View {
     .clipped()
     .overlay(alignment: .bottom) {
       if count > 1, showDots {
-        PageDots(count: count, current: current) { go(to: $0, count: count) }
+        PageDots(count: count, current: current) { go(to: $0, in: s.pages) }
           .padding(.horizontal, 10).padding(.vertical, 3)
           .background(Capsule().fill(Color.black.opacity(0.55)))
           .padding(.bottom, 1)
@@ -73,15 +84,17 @@ struct DashboardView: View {
     }
   }
 
-  private func go(to target: Int, count: Int) {
-    guard count > 0 else { return }
-    let next = min(max(target, 0), count - 1)
-    guard next != page else { return }
-    forward = next > page
+  private func go(to target: Int, in pages: [DashboardPage]) {
+    guard !pages.isEmpty else { return }
+    let next = min(max(target, 0), pages.count - 1)
+    let current = index(in: pages)
+    guard next != current else { return }
+    forward = next > current
     // Commit the new direction before removing the old page, which owns its previous transition.
     DispatchQueue.main.async {
       withAnimation(.easeInOut(duration: 0.28)) {
         page = next
+        pageID = pages[next].id
         showDots = true
       }
     }
