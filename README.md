@@ -33,6 +33,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   and rings. Set in Settings → Dashboard → Clock widget.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
+- A calendar widget: what's coming up in the next two weeks and a month with each day's events,
+  from the accounts in the Mac's Calendar app (iCloud, Google, Exchange and others). Tap a day for
+  its events, tap an event to open Calendar. Calendars can be left out in Settings → Dashboard →
+  Calendar widget.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume.
@@ -98,6 +102,7 @@ Permissions requested on first launch:
 | Input Monitoring | Reading the touch controller |
 | Accessibility | Touching other apps' windows, the pointer guard, moving windows |
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
+| Calendars | The calendar widget's events. Asked when you tap Allow on the widget or in Settings; without it the month still shows |
 
 ## Usage
 
@@ -167,6 +172,8 @@ MonitorControl.
   never read.
 - Apple Music is read through its own notifications and AppleScript; macOS asks once for
   Automation permission.
+- Calendar events are read through Apple's EventKit, only while the calendar widget is on screen.
+  They stay on this Mac and are never changed.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

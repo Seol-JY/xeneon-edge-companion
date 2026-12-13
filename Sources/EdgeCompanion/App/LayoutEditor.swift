@@ -264,6 +264,7 @@ extension WidgetKind {
     case .weather: return "cloud.sun.fill"
     case .discord: return "headphones"
     case .homeTemperature: return "thermometer.medium"
+    case .calendar: return "calendar"
     case .web: return "globe"
     case .media: return "photo.on.rectangle.angled"
     case .spacer: return "square.dashed"

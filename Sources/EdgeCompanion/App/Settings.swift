@@ -23,6 +23,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case discord
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
+  /// Upcoming events and a month from the Mac's Calendar accounts.
+  case calendar
   /// One full-height terminal, with its width configured separately.
   case terminal
   /// A web page (address in `AppSettings.webURL`).
@@ -177,6 +179,8 @@ struct AppSettings: Codable, Equatable {
   var weatherUnit: WeatherUnit = .system
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
+  /// Calendars the calendar widget leaves out, by EventKit identifier.
+  var hiddenCalendars: [String] = []
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -232,6 +236,7 @@ struct AppSettings: Codable, Equatable {
     weatherPlace = v(.weatherPlace, weatherPlace)
     weatherUnit = v(.weatherUnit, weatherUnit)
     discordClientID = v(.discordClientID, discordClientID)
+    hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     profiles = v(.profiles, profiles)
