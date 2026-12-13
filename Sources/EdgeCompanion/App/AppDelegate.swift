@@ -35,6 +35,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     Log.info(.app, "launch \(Bundle.main.bundleIdentifier ?? "(unbundled)")")
     installMainMenu()
+    // A widget held on the Edge: its settings open on the main display.
+    NotificationCenter.default.addObserver(forName: .edgeOpenWidgetSettings, object: nil, queue: .main) { [weak self] note in
+      guard let id = note.object as? UUID else { return }
+      MainActor.assumeIsolated {
+        SettingsFocus.shared.widget = id
+        self?.showSettings()
+      }
+    }
 
     touch.panelProvider = { [weak self] p in
       self?.touchTest.windowForTouch(at: p) ?? self?.kiosk.panelForTouch(at: p)
@@ -154,7 +162,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   func showSettings() {
     if settingsWindow == nil {
       let view = SettingsView(app: self, store: store, model: model, touch: touch, color: color, kiosk: kiosk)
-      let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 720), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+      let w = NSWindow(contentRect: NSRect(origin: .zero, size: SettingsView.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+      // No title bar: the sidebar runs to the top of the window, behind the window buttons.
+      w.titlebarAppearsTransparent = true
+      w.titleVisibility = .hidden
+      w.isMovableByWindowBackground = true
       w.title = tr("EdgeCompanion 설정", "EdgeCompanion Settings")
       w.contentView = NSHostingView(rootView: view)
       w.isReleasedWhenClosed = false

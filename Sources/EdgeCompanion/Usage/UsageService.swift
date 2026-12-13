@@ -106,7 +106,7 @@ final class UsageService: ObservableObject {
     } else if ClaudeStatusLine.isConnected {
       claude = .unavailable(tr("Claude Code를 한 번 사용하면 표시돼요", "Shows after your next Claude Code reply"))
     } else {
-      claude = .unavailable(tr("설정 → 대시보드에서 Claude Code를 연결하세요", "Connect Claude Code in Settings → Dashboard"))
+      claude = .unavailable(tr("설정 → AI 사용량에서 Claude Code를 연결하세요", "Connect Claude Code in Settings → AI usage"))
     }
   }
 

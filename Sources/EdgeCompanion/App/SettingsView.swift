@@ -2,6 +2,8 @@ import AppKit
 import EdgeCore
 import SwiftUI
 
+/// Settings as a sidebar of panes. Everything about a widget is under Widgets: pick it on the
+/// picture of the dashboard and its settings appear below.
 struct SettingsView: View {
   let app: AppDelegate
   @ObservedObject var store: SettingsStore
@@ -9,22 +11,157 @@ struct SettingsView: View {
   @ObservedObject var touch: TouchController
   @ObservedObject var color: ColorService
   @ObservedObject var kiosk: KioskController
+  @ObservedObject private var focus = SettingsFocus.shared
+  @State private var pane: SettingsPane? = .general
+  @State private var pageIndex = 0
+  @State private var selected: UUID?
+
+  static let size = CGSize(width: 920, height: 720)
 
   var body: some View {
-    TabView {
-      GeneralTab(app: app, store: store, model: model)
-        .tabItem { Label(tr("일반", "General"), systemImage: "gearshape") }
-      TouchTab(app: app, store: store, touch: touch)
-        .tabItem { Label(tr("터치", "Touch"), systemImage: "hand.point.up.left") }
-      ColorTab(store: store, model: model, color: color)
-        .tabItem { Label(tr("색상", "Color"), systemImage: "paintpalette") }
-      DashboardTab(store: store)
-        .tabItem { Label(tr("대시보드", "Dashboard"), systemImage: "rectangle.split.3x1") }
-      DiagnosticsTab(model: model, touch: touch)
-        .tabItem { Label(tr("진단", "Diagnostics"), systemImage: "stethoscope") }
+    // The system's own split view, so the sidebar looks and behaves like the one in System Settings.
+    NavigationSplitView(columnVisibility: .constant(.all)) {
+      List(selection: $pane) {
+        Section {
+          row(.general)
+          row(.touch)
+          row(.color)
+        }
+        Section(tr("대시보드", "Dashboard")) {
+          row(.widgets)
+          row(.notifications)
+        }
+        Section(tr("연결", "Connections")) {
+          row(.discord)
+          row(.usage)
+        }
+        Section {
+          row(.diagnostics)
+        }
+      }
+      .navigationSplitViewColumnWidth(min: 190, ideal: 190, max: 190)
+      .toolbar(removing: .sidebarToggle)
+    } detail: {
+      detail.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .padding(20)
-    .frame(width: 720, height: 720)
+    .frame(width: Self.size.width, height: Self.size.height)
+    .onAppear { show(focus.widget) }
+    .onChange(of: focus.widget) { _, id in show(id) }
+  }
+
+  /// Turns to a widget held on the Edge.
+  private func show(_ id: UUID?) {
+    guard let id, let page = store.settings.pageIndex(of: id) else { return }
+    pane = .widgets
+    pageIndex = page
+    selected = id
+    focus.widget = nil
+  }
+
+  private func row(_ pane: SettingsPane) -> some View {
+    Label(pane.title, systemImage: pane.symbol).tag(pane)
+  }
+
+  @ViewBuilder private var detail: some View {
+    switch pane ?? .general {
+    case .general: GeneralTab(app: app, store: store, model: model)
+    case .touch: TouchTab(app: app, store: store, touch: touch)
+    case .color: ColorTab(store: store, model: model, color: color)
+    case .widgets:
+      Form {
+        Section {
+          LayoutEditor(store: store, pageIndex: $pageIndex, selected: $selected)
+        }
+        if let selected, let slot = store.settings.slot(selected), store.settings.pageIndex(of: selected) == pageIndex {
+          WidgetInspector(store: store, slot: slot, pageIndex: $pageIndex, selected: $selected) { pane = $0 }
+            // Each widget's sections keep their own drafts.
+            .id(selected)
+        }
+      }
+      .formStyle(.grouped)
+    case .notifications: Form { NotificationSection(store: store) }.formStyle(.grouped)
+    case .discord: Form { DiscordSection(store: store) }.formStyle(.grouped)
+    case .usage: Form { UsageSection() }.formStyle(.grouped)
+    case .diagnostics: DiagnosticsTab(model: model, touch: touch).padding(20)
+    }
+  }
+}
+
+enum SettingsPane: Hashable {
+  case general, touch, color, widgets, notifications, discord, usage, diagnostics
+
+  var title: String {
+    switch self {
+    case .general: return tr("일반", "General")
+    case .touch: return tr("터치", "Touch")
+    case .color: return tr("색상", "Color")
+    case .widgets: return tr("위젯", "Widgets")
+    case .notifications: return tr("알림", "Notifications")
+    case .discord: return "Discord"
+    case .usage: return tr("AI 사용량", "AI usage")
+    case .diagnostics: return tr("진단", "Diagnostics")
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .general: return "gearshape"
+    case .touch: return "hand.point.up.left"
+    case .color: return "paintpalette"
+    case .widgets: return "rectangle.split.3x1"
+    case .notifications: return "bell"
+    case .discord: return "headphones"
+    case .usage: return "sparkle"
+    case .diagnostics: return "stethoscope"
+    }
+  }
+}
+
+// MARK: - Shared pieces
+
+/// A setting's name with a line under it saying what it does, in place of one long label.
+struct SettingLabel: View {
+  let title: String
+  let detail: String
+
+  init(_ title: String, _ detail: String) {
+    self.title = title
+    self.detail = detail
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title)
+      Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
+/// How something stands, the same way everywhere: a dot in the state's colour and a few words.
+struct StatusLabel: View {
+  enum State { case good, attention, idle }
+
+  let text: String
+  let state: State
+
+  init(_ text: String, _ state: State) {
+    self.text = text
+    self.state = state
+  }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Circle().fill(tint).frame(width: 8, height: 8)
+      Text(text).foregroundStyle(state == .idle ? .secondary : .primary).lineLimit(2)
+    }
+  }
+
+  private var tint: Color {
+    switch state {
+    case .good: return .green
+    case .attention: return .orange
+    case .idle: return Color.secondary.opacity(0.6)
+    }
   }
 }
 
@@ -39,31 +176,35 @@ private struct GeneralTab: View {
   var body: some View {
     Form {
       Section("XENEON EDGE") {
-        LabeledContent(tr("상태", "Status"), value: edgeStatus)
+        LabeledContent(tr("상태", "Status")) { StatusLabel(edgeStatus, edgeState) }
         if let d = model.edgeState.display {
           LabeledContent(tr("시리얼", "Serial"), value: d.serial ?? tr("알 수 없음", "Unknown"))
           LabeledContent(tr("배치", "Arrangement"), value: "\(Int(d.bounds.minX)), \(Int(d.bounds.minY))  ·  \(Int(d.bounds.width))×\(Int(d.bounds.height)) pt")
         }
       }
-      Section {
+      Section(tr("Edge 모드", "Edge mode")) {
         Picker(tr("Edge 모드", "Edge mode"), selection: $store.settings.dashboardEnabled) {
           Text(tr("대시보드", "Dashboard")).tag(true)
           Text(tr("일반 모니터", "Regular display")).tag(false)
         }
         .pickerStyle(.segmented)
+        .labelsHidden()
         Text(store.settings.dashboardEnabled
           ? tr("Edge를 대시보드 전용으로 써요.", "Uses the Edge as a dedicated dashboard.")
           : tr("Edge를 일반 모니터로 써요.", "Uses the Edge as a regular display."))
           .font(.caption).foregroundStyle(.secondary)
         if store.settings.dashboardEnabled {
           Toggle(tr("마우스 커서가 Edge로 못 들어가게", "Keep the mouse pointer off the Edge"), isOn: $store.settings.mouseFenceEnabled)
-          Toggle(tr("Option 키를 누른 채 들어가면 나올 때까지 자유롭게", "Entering with Option held lets the pointer roam until it leaves"), isOn: $store.settings.fenceBypassWithOption)
-            .disabled(!store.settings.mouseFenceEnabled)
-            .padding(.leading, 18)
+          Toggle(isOn: $store.settings.fenceBypassWithOption) {
+            SettingLabel(tr("Option 키로 들여보내기", "Let it in with Option"),
+                         tr("Option을 누른 채 들어가면 나올 때까지 커서가 자유로워요.", "Entering with Option held lets the pointer roam until it leaves."))
+          }
+          .disabled(!store.settings.mouseFenceEnabled)
+          .padding(.leading, 18)
           Toggle(tr("Edge로 간 다른 앱 창을 메인 화면으로 옮기기", "Move other apps' windows off the Edge"), isOn: $store.settings.evictWindows)
         }
       }
-      Section {
+      Section(tr("디스플레이", "Display")) {
         Toggle(tr("Dock이 Edge로 가지 않게", "Keep the Dock off the Edge"), isOn: $store.settings.dockLockEnabled)
         Toggle(tr("연결될 때 2560×720 기본 해상도 유지", "Keep the native 2560×720 resolution on connect"), isOn: $store.settings.ensureNativeResolution)
       }
@@ -77,7 +218,7 @@ private struct GeneralTab: View {
           Permissions.openAccessibilitySettings()
         }
       }
-      Section {
+      Section(tr("앱", "App")) {
         Toggle(tr("로그인 시 실행", "Launch at login"), isOn: Binding(get: { launchAtLogin }, set: { app.launchAtLogin = $0; launchAtLogin = app.launchAtLogin }))
         Picker(tr("언어", "Language"), selection: $store.settings.language) {
           Text(tr("시스템 설정", "System")).tag(AppLanguage.system)
@@ -88,6 +229,14 @@ private struct GeneralTab: View {
     }
     .formStyle(.grouped)
     .onAppear { launchAtLogin = app.launchAtLogin }
+  }
+
+  private var edgeState: StatusLabel.State {
+    switch model.edgeState {
+    case .disconnected: return .attention
+    case .connected: return .good
+    case .suspended: return .idle
+    }
   }
 
   private var edgeStatus: String {
@@ -107,13 +256,9 @@ private struct PermissionRow: View {
 
   var body: some View {
     HStack {
-      Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-        .foregroundStyle(granted ? .green : .orange)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-        Text(detail).font(.caption).foregroundStyle(.secondary)
-      }
+      SettingLabel(title, detail)
       Spacer()
+      StatusLabel(granted ? tr("허용됨", "Allowed") : tr("필요해요", "Needed"), granted ? .good : .attention)
       if !granted { Button(tr("허용하기…", "Allow…"), action: request) }
     }
   }
@@ -128,9 +273,9 @@ private struct TouchTab: View {
 
   var body: some View {
     Form {
-      Section {
+      Section(tr("터치", "Touch")) {
         Toggle(tr("터치 사용", "Enable touch"), isOn: $store.settings.touchEnabled)
-        LabeledContent(tr("상태", "Status"), value: status)
+        LabeledContent(tr("상태", "Status")) { StatusLabel(status, statusState) }
         if touch.availability == .active || touch.reportRate > 0 {
           LabeledContent(tr("리포트 속도", "Report rate"), value: "\(Int(touch.reportRate)) Hz")
         }
@@ -145,7 +290,10 @@ private struct TouchTab: View {
       }
       Section(tr("제스처", "Gestures")) {
         Toggle(tr("길게 누르면 우클릭", "Long press to right-click"), isOn: $store.settings.longPressRightClick)
-        Toggle(tr("가로로 끌면 드래그 (슬라이더 조작용, 끄면 가로 스크롤)", "Horizontal drag presses (for sliders; off scrolls sideways)"), isOn: $store.settings.horizontalMoveDrags)
+        Toggle(isOn: $store.settings.horizontalMoveDrags) {
+          SettingLabel(tr("가로로 끌면 드래그", "Horizontal drag presses"),
+                       tr("슬라이더를 움직일 때 써요. 끄면 가로로 스크롤해요.", "For moving sliders. Off, it scrolls sideways."))
+        }
         Toggle(tr("관성 스크롤", "Momentum scrolling"), isOn: $store.settings.momentumScrolling)
         LabeledContent(tr("스크롤 속도", "Scroll speed")) {
           Slider(value: $store.settings.scrollSpeed, in: 0.5 ... 3, step: 0.1)
@@ -164,6 +312,14 @@ private struct TouchTab: View {
       }
     }
     .formStyle(.grouped)
+  }
+
+  private var statusState: StatusLabel.State {
+    switch touch.availability {
+    case .active: return .good
+    case .disabled, .noDisplay, .waiting: return .idle
+    case .needsInputMonitoring, .needsAccessibility, .busy, .failed: return .attention
+    }
   }
 
   private var status: String {
@@ -270,65 +426,66 @@ private struct ColorTab: View {
 
 // MARK: - Dashboard
 
-private struct DashboardTab: View {
+struct TerminalSection: View {
   @ObservedObject var store: SettingsStore
 
   var body: some View {
-    Form {
-      Section(tr("터미널", "Terminal")) {
-        Text(tr("배치 편집기에서 터미널 위젯을 하나 추가할 수 있어요. 높이는 전체 높이로 고정되며, 너비는 여기서 조절해요.", "Add one terminal widget in the layout editor. Its height fills the dashboard; adjust its width here."))
+    Section(tr("터미널", "Terminal")) {
+      LabeledContent(tr("글자 크기", "Font size")) {
+        Stepper(value: $store.settings.terminalFontSize, in: 10 ... 22, step: 1) {
+          Text("\(Int(store.settings.terminalFontSize)) pt").monospacedDigit()
+        }
+      }
+      Toggle(isOn: $store.settings.terminalUseTmux) {
+        SettingLabel(tr("tmux 세션으로 실행", "Run inside tmux"), tr("앱을 다시 켜도 작업이 이어져요.", "Work survives restarting the app."))
+      }
+      if store.settings.terminalUseTmux, TerminalSession.findTmux() != nil {
+        LabeledContent(tr("다른 터미널에서 붙기", "Attach from another terminal")) {
+          Text(TerminalSession.attachCommand).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+      }
+      if TerminalSession.findTmux() == nil {
+        Text(tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요. `brew install tmux`로 설치할 수 있어요.", "tmux isn't installed, so a plain shell runs. Install it with `brew install tmux`."))
           .font(.caption).foregroundStyle(.secondary)
-        LabeledContent(tr("너비", "Width")) {
-          Slider(value: $store.settings.terminalWidth, in: 600 ... 1900, step: 20).frame(width: 260)
-          Text("\(Int(store.settings.terminalWidth)) pt").monospacedDigit().frame(width: 64)
-        }
-        LabeledContent(tr("글자 크기", "Font size")) {
-          Stepper(value: $store.settings.terminalFontSize, in: 10 ... 22, step: 1) {
-            Text("\(Int(store.settings.terminalFontSize)) pt").monospacedDigit()
-          }
-        }
-        Toggle(tr("tmux 세션으로 실행 (앱을 다시 켜도 작업 유지)", "Run inside tmux (work survives app restarts)"), isOn: $store.settings.terminalUseTmux)
-        if store.settings.terminalUseTmux, TerminalSession.findTmux() != nil {
-          LabeledContent(tr("다른 터미널에서 붙기", "Attach from another terminal")) {
-            Text(TerminalSession.attachCommand).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-          }
-        }
-        if TerminalSession.findTmux() == nil {
-          Text(tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요. `brew install tmux`로 설치할 수 있어요.", "tmux isn't installed, so a plain shell runs. Install it with `brew install tmux`."))
-            .font(.caption).foregroundStyle(.secondary)
-        }
-      }
-      Section(tr("위젯 배치", "Widget layout")) {
-        LayoutEditor(store: store)
-      }
-      UsageSection()
-      WebPageSection(store: store)
-      DiscordSection(store: store)
-      Section(tr("알림", "Notifications")) {
-        Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
-        Text(tr("알림 배너가 뜨면 이를 인식해 표시해요. Mac의 설정에 따라 실제로 Mac에 배너가 뜨는 경우에만 연동돼요.",
-                "When a notification banner appears, it is shown on the Edge too. Only banners macOS actually shows are picked up, following your Mac's notification settings."))
-          .font(.caption).foregroundStyle(.secondary)
-        if store.settings.notificationsEnabled, !Permissions.canPostEvents {
-          Text(tr("손쉬운 사용 권한이 필요해요. 일반 탭에서 허용해 주세요.", "Needs Accessibility; allow it on the General tab."))
-            .font(.caption).foregroundStyle(.orange)
-        }
-      }
-      Section(tr("런처", "Launcher")) {
-        ForEach(store.settings.launcherItems) { item in
-          HStack {
-            Text(item.title)
-            Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
-            Button { store.settings.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
-          }
-        }
-        Button(tr("앱 추가…", "Add app…")) { addApp() }
       }
     }
-    .formStyle(.grouped)
   }
+}
 
+private struct NotificationSection: View {
+  @ObservedObject var store: SettingsStore
+
+  var body: some View {
+    Section(tr("알림", "Notifications")) {
+      Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
+      Text(tr("알림 배너가 뜨면 이를 인식해 표시해요. Mac의 설정에 따라 실제로 Mac에 배너가 뜨는 경우에만 연동돼요.",
+              "When a notification banner appears, it is shown on the Edge too. Only banners macOS actually shows are picked up, following your Mac's notification settings."))
+        .font(.caption).foregroundStyle(.secondary)
+      if store.settings.notificationsEnabled, !Permissions.canPostEvents {
+        Text(tr("손쉬운 사용 권한이 필요해요. 일반에서 허용해 주세요.", "Needs Accessibility; allow it under General."))
+          .font(.caption).foregroundStyle(.orange)
+      }
+    }
+  }
+}
+
+struct LauncherSection: View {
+  /// One launcher widget's apps.
+  @Binding var items: [LauncherItem]
+
+  var body: some View {
+    Section(tr("런처", "Launcher")) {
+      ForEach(items) { item in
+        HStack {
+          Text(item.title)
+          Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          Spacer()
+          Button { items.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+        }
+      }
+      Button(tr("앱 추가…", "Add app…")) { addApp() }
+    }
+  }
 
   private func addApp() {
     let panel = NSOpenPanel()
@@ -341,7 +498,7 @@ private struct DashboardTab: View {
       let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
         ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
         ?? url.deletingPathExtension().lastPathComponent
-      store.settings.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
+      items.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
     }
   }
 }
@@ -363,23 +520,26 @@ extension WidgetKind {
     case .timer: return tr("타이머", "Timer")
     case .volume: return tr("볼륨", "Volume")
     case .sleep: return tr("잠자기", "Sleep")
+    case .weather: return tr("날씨", "Weather")
     case .discord: return "Discord"
+    case .spotify: return "Spotify"
     case .homeTemperature: return tr("실내 온도", "Room temperature")
+    case .calendar: return tr("캘린더", "Calendar")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")
-    case .spacer: return tr("빈 공간", "Empty space")
+    case .spacer: return ""
     }
   }
 }
 
 // MARK: - Web page widget
 
-private struct WebPageSection: View {
+struct WebPageSection: View {
   @ObservedObject var store: SettingsStore
   @State private var draft = ""
 
   var body: some View {
-    Section(tr("웹페이지 위젯", "Web page widget")) {
+    Section(tr("웹페이지", "Web page")) {
       HStack {
         TextField(tr("주소", "Address"), text: $draft, prompt: Text("https://…"))
           .onSubmit(apply)
@@ -418,7 +578,7 @@ private struct WebPageSection: View {
 
 /// Basic mode needs nothing. Linking the user's own Discord application (RPC is only open to an
 /// app's own testers) adds the channel, members, speaking and Discord's mute controls.
-private struct DiscordSection: View {
+struct DiscordSection: View {
   @ObservedObject var store: SettingsStore
   @ObservedObject private var discord = DiscordController.shared
   @State private var clientID = ""
@@ -430,7 +590,7 @@ private struct DiscordSection: View {
       Text(tr("설정 없이도 Discord가 마이크를 쓰면 통화 중으로 표시해요. 아래에서 연결하면 채널, 참여자, 말하는 사람을 보여 주고 음소거, 헤드셋 음소거, 나가기를 다룰 수 있어요.",
               "Without setup, the widget shows a call whenever Discord uses the microphone. Link below to see the channel, members and who is speaking, and to mute, deafen or leave."))
         .font(.caption).foregroundStyle(.secondary)
-      LabeledContent(tr("상태", "Status")) { Text(status).foregroundStyle(statusColor) }
+      LabeledContent(tr("상태", "Status")) { StatusLabel(status, statusState) }
       if discord.linked {
         HStack {
           Spacer()
@@ -527,11 +687,11 @@ private struct DiscordSection: View {
     }
   }
 
-  private var statusColor: Color {
+  private var statusState: StatusLabel.State {
     switch discord.link {
-    case .ready: return .green
-    case .failed: return .orange
-    default: return .secondary
+    case .ready: return .good
+    case .failed: return .attention
+    default: return .idle
     }
   }
 }
@@ -568,31 +728,26 @@ private struct DiagnosticsTab: View {
 
 // MARK: - Usage connections
 
-private struct UsageSection: View {
+struct UsageSection: View {
   @State private var claudeConnected = ClaudeStatusLine.isConnected
   @State private var message: String?
 
   var body: some View {
     Section(tr("사용량", "Usage limits")) {
       HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Claude Code")
-          Text(claudeConnected
-            ? tr("연결됨 · 응답할 때마다 상태줄이 사용량을 전해 줘요", "Connected · the status line reports usage after each reply")
-            : tr("Claude Code 상태줄에 이 앱을 연결해요 (~/.claude/settings.json을 백업한 뒤 다시 저장해요)", "Adds this app as Claude Code's status line (~/.claude/settings.json is backed up, then rewritten)"))
-            .font(.caption).foregroundStyle(.secondary)
-        }
+        SettingLabel("Claude Code", claudeConnected
+          ? tr("응답할 때마다 상태줄이 사용량을 전해 줘요.", "The status line reports usage after each reply.")
+          : tr("Claude Code 상태줄에 이 앱을 연결해요. ~/.claude/settings.json을 백업한 뒤 다시 저장해요.", "Adds this app as Claude Code's status line. ~/.claude/settings.json is backed up, then rewritten."))
         Spacer()
+        StatusLabel(claudeConnected ? tr("연결됨", "Connected") : tr("연결 안 됨", "Not connected"), claudeConnected ? .good : .idle)
         Button(claudeConnected ? tr("연결 해제", "Disconnect") : tr("연결", "Connect")) { toggleClaude() }
       }
       if let message { Text(message).font(.caption).foregroundStyle(.orange) }
       HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Codex")
-          Text(CodexUsage.findBinary().map { tr("Codex CLI로 실시간 조회", "Live via the Codex CLI") + " · \($0)" } ?? tr("Codex CLI를 찾지 못했어요. 마지막 세션 기록을 보여 줘요.", "Codex CLI not found; showing the last session log."))
-            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-        }
+        SettingLabel("Codex", CodexUsage.findBinary().map { tr("Codex CLI로 실시간 조회해요.", "Read live through the Codex CLI.") + " \($0)" }
+          ?? tr("Codex CLI를 찾지 못했어요. 마지막 세션 기록을 보여 줘요.", "Codex CLI not found; showing the last session log."))
         Spacer()
+        StatusLabel(CodexUsage.findBinary() != nil ? tr("연결됨", "Connected") : tr("기록만", "Log only"), CodexUsage.findBinary() != nil ? .good : .idle)
       }
     }
   }

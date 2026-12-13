@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 import Testing
 @testable import EdgeCore
@@ -124,6 +125,37 @@ import Testing
     #expect(g.handle(down: false, point: p(80, 50), time: 0.8) == [.touchEnded])
   }
 
+  @Test func holdFollowsTheRightClickOnce() {
+    var g = GestureEngine()
+    _ = g.handle(down: true, point: p(50, 50), time: 0)
+    #expect(g.tick(now: 0.6) == [.rightClick(p(50, 50))])
+    _ = g.handle(down: true, point: p(51, 50), time: 1.9)
+    #expect(g.tick(now: 1.95).isEmpty)
+    #expect(g.tick(now: 2.05) == [.hold(p(50, 50))])
+    _ = g.handle(down: true, point: p(51, 50), time: 2.5)
+    #expect(g.tick(now: 2.6).isEmpty)
+    #expect(g.handle(down: false, point: p(51, 50), time: 2.7) == [.touchEnded])
+  }
+
+  @Test func holdNeedsTheFingerToStay() {
+    var g = GestureEngine()
+    _ = g.handle(down: true, point: p(50, 50), time: 0)
+    _ = g.tick(now: 0.6)
+    _ = g.handle(down: true, point: p(90, 50), time: 1.9)
+    #expect(g.tick(now: 2.05).isEmpty)
+  }
+
+  @Test func holdWorksWithoutTheRightClick() {
+    var cfg = GestureConfig()
+    cfg.longPressRightClick = false
+    var g = GestureEngine(config: cfg)
+    _ = g.handle(down: true, point: p(50, 50), time: 0)
+    _ = g.handle(down: true, point: p(50, 50), time: 1.9)
+    #expect(g.tick(now: 2.05) == [.hold(p(50, 50))])
+    // The hold is not followed by a tap.
+    #expect(g.handle(down: false, point: p(50, 50), time: 2.2) == [.touchEnded])
+  }
+
   @Test func watchdogReleasesDragWithoutClick() {
     var cfg = GestureConfig()
     cfg.horizontalMoveDrags = true
@@ -241,31 +273,146 @@ import Testing
 
 @Suite struct GridLayoutTests {
   typealias P = GridLayout.Placement
+  private func spot(_ c: Int, _ r: Int) -> GridSpot { GridSpot(column: c, row: r) }
+  private func size(_ c: Int, _ r: Int) -> WidgetSize { WidgetSize(columns: c, rows: r) }
 
-  @Test func smallWidgetsFillColumnByColumn() {
-    let r = GridLayout.pack([.small, .small, .small, .small])
-    #expect(r.columnCount == 2)
-    #expect(r.placements.map { [$0.column, $0.row] } == [[0, 0], [0, 1], [1, 0], [1, 1]])
+  /// No two widgets share a cell and none hangs off the grid.
+  private func isSound(_ placements: [P]) -> Bool {
+    var taken = Set<GridSpot>()
+    for p in placements {
+      guard GridLayout.clamped(p.spot, for: p.size) == p.spot else { return false }
+      for c in 0 ..< p.size.columns { for r in 0 ..< p.size.rows where !taken.insert(spot(p.spot.column + c, p.spot.row + r)).inserted { return false } }
+    }
+    return true
   }
 
-  @Test func tallTakesWholeColumn() {
-    let r = GridLayout.pack([.tall, .small, .small])
-    #expect(r.placements[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 2))
-    #expect(r.placements[1].column == 1 && r.placements[2].column == 1)
-    #expect(r.columnCount == 2)
+  @Test func cellsAreWholePointsOnTheEdge() {
+    let cells = GridLayout.Cells(in: CGSize(width: 2536, height: 692), gap: 12)
+    #expect(cells.cell == CGSize(width: 352, height: 340))
+    #expect(cells.frame(spot(4, 1), size(3, 1)) == CGRect(x: 1456, y: 352, width: 1080, height: 340))
+    #expect(cells.spot(at: CGPoint(x: 2535, y: 691)) == spot(6, 1))
+    #expect(cells.spot(nearest: CGPoint(x: 2300, y: 300), for: size(2, 2)) == spot(5, 0))
   }
 
-  @Test func wideAndLarge() {
-    let r = GridLayout.pack([.small, .wide, .large, .small])
-    // small at (0,0); wide can't fit at column 0 row 1 (needs 2 columns, column 0 row 1 and column 1 row 1 free) → fits at (0,1)
-    #expect(r.placements[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 1))
-    #expect(r.placements[1] == P(index: 1, column: 0, row: 1, columns: 2, rows: 1))
-    #expect(r.placements[2] == P(index: 2, column: 2, row: 0, columns: 2, rows: 2))
-    #expect(r.placements[3] == P(index: 3, column: 1, row: 0, columns: 1, rows: 1))
-    #expect(r.columnCount == 4)
+  @Test func sizesKeepTheirOldNames() throws {
+    let data = try JSONEncoder().encode([WidgetSize.wide, size(3, 2), .tall])
+    #expect(String(data: data, encoding: .utf8) == #"["wide","3x2","tall"]"#)
+    #expect(try JSONDecoder().decode([WidgetSize].self, from: data) == [.wide, size(3, 2), .tall])
+    #expect(size(12, 5) == size(7, 2))
   }
 
-  @Test func emptyIsZeroColumns() {
-    #expect(GridLayout.pack([]).columnCount == 0)
+  @Test func keepsSavedSpotsAndFillsTheRest() {
+    let placed = GridLayout.place([.small, .wide, .small, .tall], at: [spot(6, 1), nil, spot(6, 1), spot(9, 0)])
+    #expect(placed.overflow.isEmpty)
+    // The second claim on a cell and the spot off the grid count as none.
+    #expect(placed.placements.map(\.spot) == [spot(6, 1), spot(0, 0), spot(0, 1), spot(2, 0)])
+    #expect(isSound(placed.placements))
+  }
+
+  @Test func reportsWhatDoesNotFit() {
+    let placed = GridLayout.place([size(7, 2), .small], at: [nil, nil])
+    #expect(placed.placements.count == 1)
+    #expect(placed.overflow == [1])
+  }
+
+  @Test func movesOntoFreeCellsWithoutTouchingOthers() throws {
+    let page = [P(index: 0, spot: spot(0, 0), size: .small), P(index: 1, spot: spot(1, 0), size: .small)]
+    let moved = try #require(GridLayout.moving(0, of: page, to: spot(6, 1)))
+    #expect(moved.map(\.spot) == [spot(6, 1), spot(1, 0)])
+  }
+
+  @Test func widgetInTheWayStepsToTheNearestFreeCells() throws {
+    let page = [P(index: 0, spot: spot(0, 0), size: .wide), P(index: 1, spot: spot(4, 1), size: .wide), P(index: 2, spot: spot(2, 0), size: .small)]
+    let moved = try #require(GridLayout.moving(0, of: page, to: spot(4, 1)))
+    // Just above is free, so it goes no further than that.
+    #expect(moved.map(\.spot) == [spot(4, 1), spot(4, 0), spot(2, 0)])
+  }
+
+  @Test func swapsWhenOnlyTheCellsLeftAreFree() throws {
+    // A full top row: the two wide widgets can only trade places.
+    let page = [P(index: 0, spot: spot(0, 0), size: .wide), P(index: 1, spot: spot(2, 0), size: .wide),
+                P(index: 2, spot: spot(4, 0), size: WidgetSize(columns: 3, rows: 1)), P(index: 3, spot: spot(0, 1), size: WidgetSize(columns: 7, rows: 1))]
+    let moved = try #require(GridLayout.moving(0, of: page, to: spot(2, 0)))
+    #expect(moved.map(\.spot) == [spot(2, 0), spot(0, 0), spot(4, 0), spot(0, 1)])
+  }
+
+  @Test func refusesAMoveThatLeavesNoRoom() {
+    let page = [P(index: 0, spot: spot(0, 0), size: .small), P(index: 1, spot: spot(1, 0), size: size(6, 2))]
+    #expect(GridLayout.moving(0, of: page, to: spot(3, 0)) == nil)
+  }
+
+  @Test func resizesInPlaceAndMakesRoom() throws {
+    let page = [P(index: 0, spot: spot(5, 0), size: .small), P(index: 1, spot: spot(6, 0), size: .small), P(index: 2, spot: spot(5, 1), size: .small)]
+    let resized = try #require(GridLayout.resizing(0, of: page, to: .large))
+    #expect(resized[0] == P(index: 0, spot: spot(5, 0), size: .large))
+    #expect(isSound(resized))
+    // Growing past the edge shifts it back just far enough.
+    let wide = try #require(GridLayout.resizing(1, of: page, to: size(3, 1)))
+    #expect(wide[1].spot == spot(4, 0))
+    #expect(isSound(wide))
+    #expect(GridLayout.resizing(0, of: [page[0], P(index: 1, spot: spot(0, 0), size: size(5, 2))], to: size(3, 1)) == nil)
+  }
+
+  @Test func addsWhereAskedOrAtTheFirstFreeSpot() throws {
+    let page = [P(index: 0, spot: spot(0, 0), size: .large)]
+    #expect(try #require(GridLayout.adding(.small, index: 1, to: page))[1].spot == spot(2, 0))
+    #expect(try #require(GridLayout.adding(.small, index: 1, at: spot(6, 1), to: page))[1].spot == spot(6, 1))
+    // Taken: the nearest free spot instead.
+    #expect(try #require(GridLayout.adding(.small, index: 1, at: spot(1, 1), to: page))[1].spot == spot(2, 1))
+    #expect(GridLayout.adding(.small, index: 1, to: [P(index: 0, spot: spot(0, 0), size: size(7, 2))]) == nil)
+  }
+
+  @Test func addingMovesOthersOnlyWhenItMust() throws {
+    // Two free cells, but apart: the small one between them steps aside for a wide widget.
+    let page = [P(index: 0, spot: spot(0, 0), size: size(7, 1)), P(index: 1, spot: spot(0, 1), size: size(4, 1)),
+                P(index: 2, spot: spot(5, 1), size: .small)]
+    let added = try #require(GridLayout.adding(.wide, index: 3, to: page))
+    #expect(added.count == 4)
+    #expect(isSound(added))
+  }
+}
+
+@Suite struct LegacyGridTests {
+  typealias Item = LegacyGrid.Item
+  private func spot(_ c: Int, _ r: Int) -> GridSpot { GridSpot(column: c, row: r) }
+
+  @Test func sevenColumnsStayAsTheyWere() {
+    // Wide clock, two small, wide, wide, then six small: seven columns, as on the author's first page.
+    let items = [Item(size: .wide), Item(size: .small), Item(size: .small), Item(size: .wide), Item(size: .wide)] + Array(repeating: Item(size: .small), count: 6)
+    let pages = LegacyGrid.pages(items, terminalWidth: 1300)
+    #expect(pages.count == 1)
+    let page = pages[0].sorted { $0.index < $1.index }
+    #expect(page.map(\.size) == items.map(\.size))
+    #expect(page[0].spot == spot(0, 0))
+    #expect(page[1].spot == spot(0, 1))
+    #expect(page[3].spot == spot(2, 0))
+  }
+
+  @Test func terminalTakesTheNearestColumns() {
+    // A 1300 pt terminal, then three columns of about 400 pt.
+    let items = [Item(size: .tall, isTerminal: true), Item(size: .small), Item(size: .small), Item(size: .wide), Item(size: .small), Item(size: .small)]
+    let page = LegacyGrid.pages(items, terminalWidth: 1300)[0].sorted { $0.index < $1.index }
+    #expect(page[0] == GridLayout.Placement(index: 0, spot: spot(0, 0), size: WidgetSize(columns: 4, rows: 2)))
+    #expect(page.dropFirst().map(\.spot) == [spot(4, 0), spot(4, 1), spot(5, 0), spot(5, 1), spot(6, 1)])
+    #expect(page[3].size == .wide)
+  }
+
+  @Test func spacersLeaveTheirGapsBehind() {
+    let spacer = Item(size: .small, isSpacer: true)
+    let pages = LegacyGrid.pages([spacer, Item(size: .wide)] + Array(repeating: spacer, count: 6), terminalWidth: 1300)
+    // Two of five stretched columns is nearest to three of seven.
+    #expect(pages == [[GridLayout.Placement(index: 1, spot: spot(0, 1), size: WidgetSize(columns: 3, rows: 1))]])
+  }
+
+  @Test func widgetsWithoutRoomContinueOnAnotherPage() {
+    // Nine old columns of wide widgets squeeze into seven; what is pushed out goes on.
+    let pages = LegacyGrid.pages(Array(repeating: Item(size: .large), count: 9), terminalWidth: 1300)
+    #expect(pages.count > 1)
+    #expect(pages.flatMap { $0 }.map(\.index).sorted() == Array(0 ..< 9))
+  }
+
+  @Test func nothingMakesNoPages() {
+    #expect(LegacyGrid.pages([], terminalWidth: 1300).isEmpty)
+    #expect(LegacyGrid.pages([Item(size: .small, isSpacer: true)], terminalWidth: 1300).isEmpty)
   }
 }

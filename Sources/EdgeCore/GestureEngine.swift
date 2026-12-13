@@ -10,6 +10,8 @@ public enum GestureAction: Equatable, Sendable {
   /// Press-and-release at one point (a tap).
   case click(CGPoint, clickCount: Int)
   case rightClick(CGPoint)
+  /// The finger has rested in one place for `holdDelay`. Sent once per touch, after any right-click.
+  case hold(CGPoint)
   /// Continuous pixel scroll at `point`. Positive `dy` moves content down (follows the finger).
   case scroll(at: CGPoint, dx: Double, dy: Double, phase: ScrollPhase)
   case momentum(at: CGPoint, dx: Double, dy: Double, phase: ScrollPhase)
@@ -26,6 +28,8 @@ public struct GestureConfig: Equatable, Sendable {
   /// Movement (points) before a touch stops being a tap.
   public var tapSlop: Double = 12
   public var longPressDelay: TimeInterval = 0.55
+  /// Resting this long is a hold: on the dashboard it opens the settings of the widget under the finger.
+  public var holdDelay: TimeInterval = 2
   /// Holding still this long before moving turns the move into a click-drag instead of a scroll.
   public var holdToDragDelay: TimeInterval = 0.3
   /// A mostly horizontal move becomes a click-drag (sliders) rather than a horizontal scroll.
@@ -57,8 +61,8 @@ public struct GestureEngine: Sendable {
     case pending(start: CGPoint, startTime: TimeInterval)
     case dragging(clickCount: Int)
     case scrolling
-    /// Long press already fired; swallow until lift.
-    case consumed
+    /// Long press already fired; swallow until lift. `held` once the hold has been sent too.
+    case consumed(start: CGPoint, startTime: TimeInterval, held: Bool)
   }
 
   private var state: State = .idle
@@ -115,7 +119,7 @@ public struct GestureEngine: Sendable {
           }
           lastPoint = point
         } else if config.longPressRightClick, time - startTime >= config.longPressDelay {
-          state = .consumed
+          state = .consumed(start: start, startTime: startTime, held: false)
           out.append(.rightClick(start))
         }
       case .dragging:
@@ -131,8 +135,11 @@ public struct GestureEngine: Sendable {
           recordVelocity(dx: dx, dy: dy, time: time)
           lastPoint = point
         }
-      case .consumed:
-        break
+      case let .consumed(start, startTime, held):
+        // A finger that wanders off is no longer holding anything.
+        if !held, hypot(point.x - start.x, point.y - start.y) > config.tapSlop {
+          state = .consumed(start: start, startTime: startTime, held: true)
+        }
       }
     } else {
       out += lift(at: point, time: time, clean: true)
@@ -148,10 +155,21 @@ public struct GestureEngine: Sendable {
       if now - lastSampleTime > config.watchdogTimeout {
         out += lift(at: start, time: now, clean: false)
       } else if config.longPressRightClick, now - startTime >= config.longPressDelay {
-        state = .consumed
+        state = .consumed(start: start, startTime: startTime, held: false)
         out.append(.rightClick(start))
+      } else if now - startTime >= config.holdDelay {
+        // Without the right-click, the hold is what ends the wait for a tap.
+        state = .consumed(start: start, startTime: startTime, held: true)
+        out.append(.hold(start))
       }
-    case .dragging, .scrolling, .consumed:
+    case let .consumed(start, startTime, held):
+      if now - lastSampleTime > config.watchdogTimeout {
+        out += lift(at: lastPoint, time: now, clean: false)
+      } else if !held, now - startTime >= config.holdDelay {
+        state = .consumed(start: start, startTime: startTime, held: true)
+        out.append(.hold(start))
+      }
+    case .dragging, .scrolling:
       if now - lastSampleTime > config.watchdogTimeout {
         out += lift(at: lastPoint, time: now, clean: false)
       }
