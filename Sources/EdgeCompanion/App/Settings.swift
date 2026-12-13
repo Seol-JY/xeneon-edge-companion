@@ -163,6 +163,8 @@ struct AppSettings: Codable, Equatable {
     LauncherItem(title: "Activity Monitor", target: "com.apple.ActivityMonitor"),
     LauncherItem(title: "System Settings", target: "com.apple.systempreferences"),
   ]
+  /// The clock widget's face and what it shows beside the time.
+  var clock = ClockOptions()
   /// Page shown by the web widget; a bare host gets https://.
   var webURL = ""
   var webZoom = 1.0
@@ -221,6 +223,7 @@ struct AppSettings: Codable, Equatable {
       pages = Self.migratedPages(from: legacy)
     }
     launcherItems = v(.launcherItems, launcherItems)
+    clock = v(.clock, clock)
     webURL = v(.webURL, webURL)
     webZoom = v(.webZoom, webZoom)
     homeTemperatureAutoRefresh = v(.homeTemperatureAutoRefresh, homeTemperatureAutoRefresh)
