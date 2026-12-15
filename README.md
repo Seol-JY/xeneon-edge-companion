@@ -42,7 +42,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
-  folder from Apple Photos as a slideshow.
+  folder from Apple Photos as a slideshow: tap a photo to go back, pause or skip, mark it a
+  favorite, remove it from its album or hide it.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
 - A weather widget: current weather with hourly and daily forecasts for a place you pick, from
@@ -132,6 +133,10 @@ display mode, applies color presets and opens Settings.
   deleted. Fill crops to the card; Fit shows the whole picture.
   "Photos album…" picks an album or folder instead, with how often the photo changes and shuffle.
   The file the widget had is kept; "Back to file" shows it again.
+  On the Edge, tapping a photo holds it and shows its date and album with back, pause and next,
+  Favorite, Remove and Hide. Remove takes the photo out of the album it came from (for a folder,
+  the album in it) and leaves it in the library; Hide moves it to Hidden in Photos. Both ask for a
+  second tap. Remove shows only for albums you made, and none of the three for shared albums.
 - Discord widget: works as is. To see members, open Settings → Discord → How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
@@ -187,14 +192,14 @@ MonitorControl.
   They stay on this Mac and are never changed.
 - Spotify is read from the desktop app, and covers load from Spotify's servers. It never launches
   Spotify.
-- Photos albums are only read; the library is never changed.
+- Photos albums are only read, except when you tap Favorite, Remove or Hide on a photo.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
 - Settings are stored in user defaults and logs in `~/Library/Logs/EdgeCompanion`.
-- Photos albums are read through Apple's PhotoKit only for widgets you give an album, and nothing
-  in the library is changed. macOS downloads photos that are only in iCloud as they come up. Only
-  the album's identifier and name are saved.
+- Photos albums are read through Apple's PhotoKit only for widgets you give an album. The library
+  changes only through the Favorite, Remove and Hide buttons on a photo. macOS downloads photos
+  that are only in iCloud as they come up. Only the album's identifier and name are saved.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
 - Some features use private macOS APIs (DDC through `IOAVService`, hiding the cursor from the
