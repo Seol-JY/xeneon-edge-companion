@@ -48,7 +48,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your upcoming events on the Edge. Events are only read, never changed.</string>
   <key>NSLocationUsageDescription</key><string>Sets the weather widget's place to where this Mac is, when you click Use current location.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Sets the weather widget's place to where this Mac is, when you click Use current location.</string>
-  <key>NSPhotoLibraryUsageDescription</key><string>Shows the album you pick from Photos as a slideshow on the Edge.</string>
+  <key>NSPhotoLibraryUsageDescription</key><string>Shows the album you pick from Photos as a slideshow on the Edge, and favorites, hides or removes from the album the photos you tap there.</string>
   <key>NSHumanReadableCopyright</key><string>Unofficial companion app for the Corsair XENEON EDGE. MIT License.</string>
 </dict>
 </plist>
