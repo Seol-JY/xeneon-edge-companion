@@ -39,7 +39,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   calendars out.
 - A Spotify widget: artwork, track, progress, playback buttons and volume from the Spotify desktop
   app.
-- A web page widget showing any address you set, with logins kept between launches.
+- A web page widget showing any address you set, with logins kept between launches. Large values
+  a page keeps saving again are written to disk at most once a minute.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
   folder from Apple Photos as a slideshow: tap a photo to go back, pause or skip, mark it a
