@@ -39,8 +39,9 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   calendars out.
 - A Spotify widget: artwork, track, progress, playback buttons and volume from the Spotify desktop
   app.
-- A web page widget showing any address you set, with logins kept between launches. Large values
-  a page keeps saving again are written to disk at most once a minute.
+- A web page widget showing any address you set, with logins kept between launches. For sites with excessive
+  disk writes, optionally batch large saved values for up to a minute. Off by default, limited to the
+  configured site, and not applied to the sign-in window. A crash can lose pending saves.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
   folder from Apple Photos as a slideshow: tap a photo to go back, pause or skip, mark it a
@@ -193,7 +194,6 @@ MonitorControl.
   They stay on this Mac and are never changed.
 - Spotify is read from the desktop app, and covers load from Spotify's servers. It never launches
   Spotify.
-- Photos albums are only read, except when you tap Favorite, Remove or Hide on a photo.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

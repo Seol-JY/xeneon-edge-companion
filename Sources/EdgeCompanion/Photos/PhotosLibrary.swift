@@ -82,7 +82,8 @@ enum PhotosLibrary {
   static func photo(_ ref: Photo.Ref) -> Photo? {
     guard let album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [ref.album], options: nil).firstObject,
           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [ref.asset], options: nil).firstObject,
-          !asset.isHidden
+          !asset.isHidden,
+          PHAsset.fetchAssets(in: album, options: nil).index(of: asset) != NSNotFound
     else { return nil }
     return Photo(asset: asset, album: album)
   }

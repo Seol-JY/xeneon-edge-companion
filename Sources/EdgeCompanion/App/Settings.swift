@@ -295,6 +295,8 @@ struct AppSettings: Codable, Equatable {
   /// Page shown by the web widget; a bare host gets https://.
   var webURL = ""
   var webZoom = 1.0
+  /// Opt in only for a dashboard site that repeatedly saves large state.
+  var webLimitStorageWrites = false
   /// A shortcut returning a temperature, and an optional room label.
   var homeTemperatureAutoRefresh = true
   var homeTemperatureShortcut = ""
@@ -356,6 +358,7 @@ struct AppSettings: Codable, Equatable {
     clock = v(.clock, clock)
     webURL = v(.webURL, webURL)
     webZoom = v(.webZoom, webZoom)
+    webLimitStorageWrites = v(.webLimitStorageWrites, webLimitStorageWrites)
     homeTemperatureAutoRefresh = v(.homeTemperatureAutoRefresh, homeTemperatureAutoRefresh)
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)

@@ -22,11 +22,12 @@ final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WK
 
   private(set) var home: URL?
 
-  /// For every page the widgets and their login window show.
+  private var limitsStorageWrites = false
+
+  /// Persistent storage is shared with the login window; scripts are only installed on the widget.
   static func configuration() -> WKWebViewConfiguration {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .default()
-    config.userContentController.addUserScript(WKUserScript(source: StorageWriteLimit.script(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
     return config
   }
 
@@ -49,13 +50,29 @@ final class WebWidgetModel: NSObject, ObservableObject, WKNavigationDelegate, WK
   }
 
   /// Loads `text` if it differs from the page already set up (or if forced).
-  func show(_ text: String, force: Bool = false) {
+  func show(_ text: String, limitStorageWrites: Bool = false, force: Bool = false) {
     let url = Self.url(from: text)
-    guard force || url != home else { return }
+    guard force || url != home || limitStorageWrites != limitsStorageWrites else { return }
+    limitsStorageWrites = limitStorageWrites
     home = url
     awayFromHome = false
     failure = nil
+    let scripts = webView.configuration.userContentController
+    scripts.removeAllUserScripts()
+    if limitStorageWrites, let url, let origin = Self.origin(of: url) {
+      scripts.addUserScript(WKUserScript(source: StorageWriteLimit.script(allowedOrigin: origin),
+                                        injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     if let url { webView.load(URLRequest(url: url)) }
+  }
+
+  private static func origin(of url: URL) -> String? {
+    guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme), let host = url.host else { return nil }
+    var parts = URLComponents()
+    parts.scheme = scheme
+    parts.host = host
+    if let port = url.port, !(scheme == "https" && port == 443 || scheme == "http" && port == 80) { parts.port = port }
+    return parts.string
   }
 
   func goHome() {
@@ -163,9 +180,12 @@ struct WebWidget: View {
     }
     .onAppear {
       web.setZoom(store.settings.webZoom)
-      web.show(address)
+      web.show(address, limitStorageWrites: store.settings.webLimitStorageWrites)
     }
-    .onChange(of: address) { _, new in web.show(new) }
+    .onChange(of: address) { _, new in web.show(new, limitStorageWrites: store.settings.webLimitStorageWrites) }
+    .onChange(of: store.settings.webLimitStorageWrites) { _, enabled in
+      web.show(address, limitStorageWrites: enabled)
+    }
     .onChange(of: store.settings.webZoom) { _, z in web.setZoom(z) }
   }
 

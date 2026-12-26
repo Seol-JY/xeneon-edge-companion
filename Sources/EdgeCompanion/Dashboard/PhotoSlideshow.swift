@@ -72,12 +72,14 @@ import SwiftUI
   private var noticeTimer: Timer?
   /// Bumped to make callbacks of an abandoned load do nothing.
   private var generation = 0
+  /// Library edits can outlive a change to the selected album.
+  private var albumRevision = 0
   private var request: PHImageRequestID?
   private var observer: NSObjectProtocol?
 
   private var isRunning: Bool { viewers > 0 && !TelemetryHub.shared.isSuspended }
   /// Kept on the photo on screen rather than moving on by itself.
-  private var isHeld: Bool { isPaused || actionsShown }
+  private var isHeld: Bool { isPaused || actionsShown || isChanging }
 
   private init() {
     observer = NotificationCenter.default.addObserver(forName: .edgeDashboardSuspensionChanged, object: nil, queue: .main) { [weak self] _ in
@@ -106,6 +108,9 @@ import SwiftUI
     let old = album
     album = new
     if old?.collectionID != new.collectionID {
+      albumRevision += 1
+      noticeTimer?.invalidate()
+      notice = nil
       closeActions()
       abandonLoad()
       stopTimer()
@@ -137,7 +142,7 @@ import SwiftUI
 
   /// Starts a step to another photo; false when one is already under way or there is no access.
   private func begin() -> Bool {
-    guard album != nil, isRunning, !isLoading else { return false }
+    guard album != nil, isRunning, !isLoading, !isChanging else { return false }
     stopTimer()
     isLoading = true
     generation += 1
@@ -149,46 +154,42 @@ import SwiftUI
     return true
   }
 
-  private func showFollowing() {
-    while let following = history.following {
-      guard let photo = PhotosLibrary.photo(following.id) else {
-        history.remove(at: following.index)
-        continue
-      }
-      load(photo) { [weak self] shown in
-        guard let self else { return }
-        if shown {
-          self.history.moved(to: following.index)
-        } else {
-          self.history.remove(at: following.index)
-          self.showFollowing()
-        }
-      }
-      return
-    }
-    showNew()
-  }
+  private func showFollowing() { showHistory(forward: true) }
+  private func showPrevious() { showHistory(forward: false) }
 
-  private func showPrevious() {
-    while let previous = history.previous {
-      guard let photo = PhotosLibrary.photo(previous.id) else {
-        history.remove(at: previous.index)
-        continue
-      }
-      load(photo) { [weak self] shown in
-        guard let self else { return }
-        if shown {
-          self.history.moved(to: previous.index)
-        } else {
-          self.history.remove(at: previous.index)
-          self.showPrevious()
-        }
+  /// PhotoKit may need to consult the library. Resolve history off the UI thread and discard
+  /// results if the selected album or the load changed while the query was running.
+  private func showHistory(forward: Bool) {
+    guard let entry = forward ? history.following : history.previous else {
+      if forward {
+        showNew()
+      } else {
+        isLoading = false
+        schedule()
       }
       return
     }
-    // None of the earlier photos is left; this one stays.
-    isLoading = false
-    schedule()
+    let current = generation
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      let photo = PhotosLibrary.photo(entry.id)
+      DispatchQueue.main.async {
+        guard let self, self.generation == current else { return }
+        guard let photo else {
+          self.history.remove(at: entry.index)
+          self.showHistory(forward: forward)
+          return
+        }
+        self.load(photo) { [weak self] shown in
+          guard let self else { return }
+          if shown {
+            self.history.moved(to: entry.index)
+          } else {
+            self.history.remove(at: entry.index)
+            self.showHistory(forward: forward)
+          }
+        }
+      }
+    }
   }
 
   private func showNew() {
@@ -389,11 +390,17 @@ import SwiftUI
 
   /// Runs `change` on the library, then `changed` once it went through.
   private func perform(_ change: (@escaping @MainActor (Error?) -> Void) -> Void, changed: @escaping @MainActor () -> Void) {
+    let revision = albumRevision
     isChanging = true
+    stopTimer()
     keepActions()
     change { [weak self] error in
       guard let self else { return }
       self.isChanging = false
+      guard self.albumRevision == revision else {
+        self.update()
+        return
+      }
       // Read the album again before the next new photo, so it reflects the change.
       self.fetchedAt = .distantPast
       if error == nil {
@@ -401,6 +408,7 @@ import SwiftUI
       } else {
         self.say(tr("사진 앱에서 바꾸지 못했어요", "Photos couldn't make that change"), isError: true)
       }
+      self.update()
     }
   }
 
@@ -408,7 +416,14 @@ import SwiftUI
   private func forget(_ photo: PhotosLibrary.Photo) {
     if let index = photos?.index(of: photo) { order.removed(at: index) }
     history.removeAll(photo.ref)
-    advance()
+    if isRunning {
+      advance()
+    } else {
+      // An edit may finish after the page was left. Do not show the removed/hidden image again
+      // on return while waiting for the next slideshow interval.
+      frame = nil
+      closeActions()
+    }
   }
 
   private func say(_ text: String, isError: Bool = false) {
@@ -631,7 +646,7 @@ struct PhotoActions: View {
     case .remove:
       return (tr("한 번 더 누르면 \(subject.album)에서 제거해요. 보관함에는 남아요", "Tap again to remove it from \(subject.album). It stays in your library"), false)
     case .hide:
-      return (tr("한 번 더 누르면 가려요. 모든 앨범에서 빠져요", "Tap again to hide it. It leaves every album"), false)
+      return (tr("한 번 더 누르면 가려요. 다른 앨범에서도 숨겨져요", "Tap again to hide it. It is hidden in other albums too"), false)
     case nil:
       return nil
     }

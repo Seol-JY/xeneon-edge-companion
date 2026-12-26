@@ -553,6 +553,9 @@ struct WebPageSection: View {
         Slider(value: $store.settings.webZoom, in: 0.5 ... 1.5, step: 0.05).frame(width: 260)
         Text("\(Int((store.settings.webZoom * 100).rounded()))%").monospacedDigit().frame(width: 48)
       }
+      Toggle(tr("큰 데이터 저장 횟수 줄이기", "Reduce large data writes"), isOn: $store.settings.webLimitStorageWrites)
+      Text(tr("디스크 쓰기가 많은 사이트에서만 켜세요. 현재 주소의 사이트에만 적용하며, 페이지가 새로고침돼요. 큰 값은 최대 1분 뒤 저장하므로 강제 종료하면 최근 변경을 잃을 수 있어요.", "Enable only for sites with excessive disk writes. Applies to the configured site's origin and reloads the page. Large saves may wait up to a minute; a crash can lose recent changes."))
+        .font(.caption).foregroundStyle(.secondary)
       HStack {
         Text(tr("메인 화면에서 창을 엽니다 (로그인이 필요한 경우 사용)", "Opens a window on the main display (use it when you need to sign in)"))
           .font(.caption).foregroundStyle(.secondary)
@@ -570,6 +573,7 @@ struct WebPageSection: View {
     let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmed.isEmpty || WebWidgetModel.url(from: trimmed) != nil else { return }
     draft = trimmed
+    if trimmed != store.settings.webURL { store.settings.webLimitStorageWrites = false }
     store.settings.webURL = trimmed
   }
 }

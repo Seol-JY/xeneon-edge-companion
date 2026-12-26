@@ -1,25 +1,28 @@
-/// Keeps web pages from wearing out the disk through `localStorage`.
-///
-/// Some pages save their whole state, megabytes of it, about once a second. WebKit appends every save
-/// to a log it doesn't trim while the page stays open, and on a dashboard it stays open for days.
-public enum StorageWriteLimit {
-  /// A script for the start of every page. The first save of a large value goes straight through.
-  /// Saves of the same key within `interval` seconds are held, and only the newest is written once the
-  /// interval is over, or when the page is hidden or left. Reading gives the held value. Values under
-  /// `minimumLength` characters, which logins and preferences are, are never held.
-  public static func script(minimumLength: Int = 16_384, interval: Double = 60) -> String {
-    """
-    (() => {
-      const minimumLength = \(minimumLength), interval = \(Int(interval * 1000));
-      let area;
-      try { area = window.localStorage; } catch { return; }  // pages without an origin have none
-      if (!area) return;
-      const { getItem, setItem, removeItem, clear } = Storage.prototype;
-      const written = new Map();  // key → the large value last written, and when
-      const held = new Map();     // key → the newer value waiting
-      const timers = new Map();
-      const now = () => performance.now();
+import Foundation
 
+/// Opt-in batching for dashboard pages that repeatedly rewrite large localStorage values.
+/// Pending saves cannot survive a process crash; ordinary sites should keep native storage.
+public enum StorageWriteLimit {
+  public static func script(minimumLength: Int = 16_384, interval: Double = 60, allowedOrigin: String? = nil) -> String {
+    let origin = allowedOrigin.flatMap { try? JSONEncoder().encode($0) }.flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+    return """
+    (() => {
+      const origin = \(origin);
+      if (origin !== null && window.location.origin !== origin) return;
+      const minimumLength = \(max(1, minimumLength)), interval = \(Int(max(1, interval) * 1000));
+      let area;
+      try { area = window.localStorage; } catch { return; }
+      if (!area) return;
+      const descriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+      if (descriptor && !descriptor.configurable) return;
+      const { getItem, setItem, removeItem, clear, key: nativeKey } = Storage.prototype;
+      const written = new Map(), held = new Map(), timers = new Map();
+      const now = () => performance.now();
+      const text = value => {
+        if (typeof value === 'symbol') throw new TypeError('Cannot convert a Symbol to a string');
+        return String(value);
+      };
+      let facade, failed = false;
       const drop = key => {
         held.delete(key);
         clearTimeout(timers.get(key));
@@ -27,27 +30,33 @@ public enum StorageWriteLimit {
       };
       const forget = key => { drop(key); written.delete(key); };
       const forgetAll = () => { for (const key of [...written.keys()]) forget(key); };
-
       const flush = key => {
         if (!held.has(key)) return;
         const value = held.get(key), last = written.get(key);
-        drop(key);
-        // Changed behind this script's back, for example by `localStorage.key = …`: that one stays.
-        if (getItem.call(area, key) !== last.value) { written.delete(key); return; }
-        if (value === last.value) return;
+        clearTimeout(timers.get(key));
+        timers.delete(key);
+        if (getItem.call(area, key) !== last.value) { forget(key); return; }
+        if (value === last.value) { drop(key); return; }
         try {
           setItem.call(area, key, value);
+          drop(key);
           written.set(key, { value, at: now() });
-        } catch { written.delete(key); }  // no room: the older value stays
+        } catch (error) {
+          // Keep the newest readable value. Stop delaying further writes so native failures reach
+          // the page; retry this held value on its next hide/navigation instead of silently losing it.
+          failed = true;
+          globalThis.console?.warn('EdgeCompanion could not save pending localStorage data', error);
+        }
       };
       const flushAll = () => { for (const key of [...held.keys()]) flush(key); };
-
-      Storage.prototype.setItem = function (key, value) {
-        if (this !== area || arguments.length < 2) return setItem.apply(this, arguments);
-        key = String(key);
-        value = String(value);
+      const isArea = value => value === area || value === facade;
+      const writes = function (key, value) {
+        if (!isArea(this) || arguments.length < 2) return setItem.apply(isArea(this) ? area : this, arguments);
+        // Use WebIDL's string conversion, which rejects Symbols.
+        key = text(key);
+        value = text(value);
         const last = written.get(key);
-        if (value.length >= minimumLength && last && now() - last.at < interval) {
+        if (!failed && value.length >= minimumLength && last && now() - last.at < interval) {
           held.set(key, value);
           if (!timers.has(key)) timers.set(key, setTimeout(() => flush(key), interval - (now() - last.at)));
           return;
@@ -56,22 +65,61 @@ public enum StorageWriteLimit {
         forget(key);
         if (value.length >= minimumLength) written.set(key, { value, at: now() });
       };
-      Storage.prototype.getItem = function (key) {
-        if (this === area && arguments.length > 0 && held.has(String(key))) return held.get(String(key));
-        return getItem.apply(this, arguments);
+      const reads = function (key) {
+        if (!isArea(this) || arguments.length < 1) return getItem.apply(isArea(this) ? area : this, arguments);
+        key = text(key);
+        return held.has(key) ? held.get(key) : getItem.call(area, key);
       };
-      Storage.prototype.removeItem = function (key) {
-        if (this === area && arguments.length > 0) forget(String(key));
-        return removeItem.apply(this, arguments);
+      const removes = function (key) {
+        if (!isArea(this) || arguments.length < 1) return removeItem.apply(isArea(this) ? area : this, arguments);
+        key = text(key);
+        removeItem.call(area, key);
+        forget(key);
       };
-      Storage.prototype.clear = function () {
-        if (this === area) forgetAll();
-        return clear.apply(this, arguments);
+      const clears = function () {
+        if (!isArea(this)) return clear.apply(this, arguments);
+        clear.call(area);
+        forgetAll();
       };
-
-      // Another page of the same site saved or removed it since.
+      // A Storage proxy preserves property-style access too. New keys are saved immediately, so
+      // length and enumeration remain native; only existing keys can have a pending value.
+      facade = new Proxy(area, {
+        get(target, property) {
+          if (typeof property === 'string' && held.has(property) && !(property in Storage.prototype)) return held.get(property);
+          return Reflect.get(target, property, target);
+        },
+        set(target, property, value) {
+          if (typeof property !== 'string' || property in Storage.prototype) return Reflect.set(target, property, value, target);
+          writes.call(area, property, value);
+          return true;
+        },
+        deleteProperty(target, property) {
+          const result = Reflect.deleteProperty(target, property);
+          if (result && typeof property === 'string') forget(property);
+          return result;
+        },
+        defineProperty(target, property, attributes) {
+          // Keep WebKit's own descriptor validation and only forget once it succeeds.
+          const result = Reflect.defineProperty(target, property, attributes);
+          if (result && typeof property === 'string') forget(property);
+          return result;
+        },
+        getOwnPropertyDescriptor(target, property) {
+          const result = Reflect.getOwnPropertyDescriptor(target, property);
+          return result && result.configurable && held.has(property) ? { ...result, value: held.get(property) } : result;
+        }
+      });
+      // Install only if the page's storage property can be replaced. Other Storage instances keep
+      // native behaviour; borrowed prototype methods also work with the facade.
+      try { Object.defineProperty(window, 'localStorage', { configurable: true, enumerable: descriptor?.enumerable ?? true, get: () => facade }); }
+      catch { return; }
+      Storage.prototype.setItem = writes;
+      Storage.prototype.getItem = reads;
+      Storage.prototype.removeItem = removes;
+      Storage.prototype.clear = clears;
+      Storage.prototype.key = function () { return nativeKey.apply(isArea(this) ? area : this, arguments); };
       window.addEventListener('storage', event => {
-        if (event.storageArea !== area) return;
+        if (!isArea(event.storageArea)) return;
         if (event.key === null) forgetAll(); else forget(event.key);
       });
       window.addEventListener('pagehide', flushAll);
